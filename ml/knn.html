@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>K-Nearest Neighbours · Machine Learning · LearnAI</title>
+  <meta name="description" content="You are like your closest neighbours: place a new house in the para and let its k nearest neighbours vote. See how k and feature scaling change the answer.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/knn.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="knn">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>K-Nearest Neighbours</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>To label something new, find the k most similar examples you already know and let them vote.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Classify a new point by hand using k neighbours and a vote.</li>
+        <li>Explain why a small k is noisy and a big k is smooth.</li>
+        <li>Say why features must be on the same scale before measuring distance.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>A new family moves into your para. Before the derby, everyone wonders: <strong>Abahani or Mohammedan?</strong> Nobody asks them. Instead, people look at the houses right around them: "The three nearest houses all fly Abahani flags… they're probably Abahani too."</p>
+      <p>That's k-nearest neighbours. There's no fancy training at all. You keep every example you've seen, and when a new one arrives, you ask its closest neighbours.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-knn">
+      <div class="viz-head"><h3>Your para: who supports whom?</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="knn-canvas" aria-label="A map of houses in a neighbourhood, coloured by the football club they support. Tap to place a new house; lines connect it to its k nearest neighbours, which vote."></canvas>
+        <span class="viz-hint">Tap or drag to place the new house ★</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">k (neighbours who vote) <output></output></span>
+          <input type="range" id="knn-k" min="1" max="15" step="2" value="3"></label>
+        <label class="control"><span class="row">Shade every spot's prediction <input type="checkbox" id="knn-shade" checked></span></label>
+        <label class="control"><span class="row">Oops: east–west measured in a 10× bigger unit <input type="checkbox" id="knn-unscaled"></span></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Votes <b id="knn-votes">–</b></span>
+        <span class="stat" id="knn-pred-stat">Prediction <b id="knn-pred">–</b></span>
+        <span class="stat">With k = 1 it would say <b id="knn-k1">–</b></span>
+        <span class="stat" id="knn-loo-stat">Accuracy on known houses <b id="knn-loo">–</b></span>
+        <span class="legend"><span><i style="background:var(--c1)"></i>Abahani</span><span><i style="background:var(--c2)"></i>Mohammedan</span></span>
+      </div>
+      <p class="challenge" id="ch-knn"><span>Challenge: set k to <strong>9 or more</strong>, then find a spot where the big vote and k = 1 <strong>disagree</strong>. Hint: look for a lone "rebel" house inside the other club's area.</span></p>
+      <figcaption>With k = 1, every rebel house makes its own little island, so the map is noisy. Raise k and the islands melt into smooth regions. Then tick "Oops": the measuring circle squashes into a thin oval, because east–west differences now count 10 times more.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Remember everything.</strong> k-NN doesn't build a formula. It just stores all the labelled examples. That's why it's called a <span class="term" data-def="A method that does almost no work during training. It just stores the data and does the real work when asked to predict.">lazy learner</span>.</li>
+      <li><strong>Measure distance.</strong> When a new point arrives, measure how far it is from every stored example. Usually this is the ordinary straight-line <span class="term" data-def="The straight-line ('as the crow flies') distance: √(Δx² + Δy²).">Euclidean distance</span>.</li>
+      <li><strong>Pick the k closest.</strong> Sort by distance and keep the nearest k. Here k is a setting <em>you</em> choose, not something learned. Settings like that are called <span class="term" data-def="A setting chosen before training (like k, or the learning rate), rather than learned from the data.">hyperparameters</span>.</li>
+      <li><strong>Vote.</strong> The most common label among those k neighbours wins. (For predicting a number, like rent, take the average of the neighbours instead.) Using an odd k with two classes avoids ties.</li>
+      <li><strong>Scale your features first.</strong> Distance adds up differences from every feature. If one feature is in much bigger numbers (taka of income vs number of children), it drowns out the others. So we put all features on a similar scale first. This is called <span class="term" data-def="Rescaling features so they have similar ranges, e.g. subtract the mean and divide by the standard deviation.">feature scaling</span>.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: same house, different k</h3>
+      <p>New family at <strong>(4, 4)</strong> on the para map. Five nearby houses:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>House</th><th>Position</th><th>Club</th><th>Distance to (4, 4)</th></tr></thead>
+        <tbody>
+          <tr><td>A</td><td>(5, 4)</td><td>Abahani</td><td>√(1² + 0²) = <strong>1</strong></td></tr>
+          <tr><td>B</td><td>(4, 6)</td><td>Mohammedan</td><td>√(0² + 2²) = <strong>2</strong></td></tr>
+          <tr><td>C</td><td>(6, 5)</td><td>Mohammedan</td><td>√(2² + 1²) = √5 ≈ <strong>2.24</strong></td></tr>
+          <tr><td>E</td><td>(2, 2)</td><td>Abahani</td><td>√(2² + 2²) = √8 ≈ <strong>2.83</strong></td></tr>
+          <tr><td>D</td><td>(1, 8)</td><td>Abahani</td><td>√(3² + 4²) = √25 = <strong>5</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>k = 1:</strong> nearest is A, so the answer is <strong>Abahani</strong>.<br>
+      <strong>k = 3:</strong> A, B, C vote Abahani 1, Mohammedan 2, so the answer is <strong>Mohammedan</strong>.<br>
+      <strong>k = 5:</strong> A, B, C, E, D vote Abahani 3, Mohammedan 2, so the answer is <strong>Abahani</strong>.</p>
+      <p>Same house, three answers! That's why choosing k matters, and why we test several values on held-out data.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"Bigger k is always safer." Too big and the vote ignores the local neighbourhood. With k equal to <em>all</em> the houses, every new family gets the same answer: whichever club is most popular overall. Too small (k = 1) and one odd neighbour decides everything. The sweet spot is in between.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula"><var>d</var>(<var>a</var>, <var>b</var>) = √( Σ<sub><var>j</var></sub> (<var>a</var><sub><var>j</var></sub> − <var>b</var><sub><var>j</var></sub>)² ) &nbsp;&nbsp; <var>ŷ</var> = most common label among the <var>k</var> nearest</div>
+      <p><strong>Scaling:</strong> standardise each feature with <var>z</var> = (<var>x</var> − mean) / std, so every feature has spread 1. In the "Oops" demo, multiplying east–west by 10 multiplies its squared difference by 100. The neighbourhood circle becomes an oval that's 10× narrower east–west, so only houses almost directly north or south still count as "near".</p>
+      <p><strong>Bias–variance:</strong> small <var>k</var> means low bias but high variance (the map is jumpy and follows noise). Large <var>k</var> means higher bias but low variance (smooth, but it may blur real borders). The "accuracy on known houses" readout uses <em>leave-one-out</em>: each house is predicted from the others, with itself excluded. Without that, <var>k</var> = 1 would trivially score 100%. Prediction costs about <var>n</var> distance calculations per query, so big datasets use tree or approximate-neighbour indexes. In many dimensions, distances also start to look alike (the "curse of dimensionality").</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>"Customers who bought this also bought…" on Daraz is often a nearest-neighbour search over shopping histories. Music apps find songs "close" to the ones you play on repeat. Photo search finds images whose number-fingerprints are nearest to yours. Modern AI chat apps use nearest-neighbour search to fetch relevant documents too.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>from sklearn.neighbors import KNeighborsClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import cross_val_score
+
+X = [[5, 4], [4, 6], [6, 5], [2, 2], [1, 8]]
+y = ["Abahani", "Mohammedan", "Mohammedan", "Abahani", "Abahani"]
+
+for k in (1, 3, 5):
+    knn = KNeighborsClassifier(n_neighbors=k).fit(X, y)
+    print(k, knn.predict([[4, 4]]))   # Abahani, Mohammedan, Abahani
+
+# real projects: scale features first, and pick k with cross-validation
+model = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=7))
+# scores = cross_val_score(model, X_big, y_big, cv=5)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>With k = 5, the neighbours are: 3 Abahani and 2 Mohammedan. The prediction is…</p>
+        <div class="opts">
+          <button class="opt">Mohammedan, because the closest one was Mohammedan.</button>
+          <button class="opt">A tie.</button>
+          <button class="opt">Abahani, by majority vote.</button>
+        </div>
+        <p class="explain">Plain k-NN counts votes: 3 beats 2. (Some versions weight closer neighbours more, but the basic rule is a simple majority.)</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Your map has lots of tiny islands of the wrong colour. What should you try?</p>
+        <div class="opts">
+          <button class="opt">Increase k.</button>
+          <button class="opt">Decrease k to 1.</button>
+          <button class="opt">Remove the distance step.</button>
+        </div>
+        <p class="explain">Islands come from single noisy neighbours deciding alone. A bigger k lets more neighbours outvote the odd ones and smooths the regions.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Features: monthly income (৳10,000–৳200,000) and number of children (0–5). Without scaling, what happens?</p>
+        <div class="opts">
+          <button class="opt">Children count dominates the distance.</button>
+          <button class="opt">Income dominates. A difference of ৳1,000 outweighs any difference in children.</button>
+          <button class="opt">Nothing. k-NN doesn't care about units.</button>
+        </div>
+        <p class="explain">Distance just adds up squared differences. Income differences are in the thousands, so children (at most 5 apart) hardly matter. Standardising both features fixes it.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Why is k-NN called a "lazy" learner?</p>
+        <div class="opts">
+          <button class="opt">It's slow to train.</button>
+          <button class="opt">It does no real work in training. It stores the data and does the work when asked to predict.</button>
+          <button class="opt">It only uses half the data.</button>
+        </div>
+        <p class="explain">Training is just "remember all the examples". The effort (measuring distances to everyone) happens at prediction time, so prediction can be slow on big datasets.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>k-NN: find the <strong>k closest</strong> known examples and let them <strong>vote</strong> (or average them, for numbers).</li>
+        <li>Small k → noisy, jumpy borders. Large k → smooth, but it can blur real detail.</li>
+        <li><strong>Scale your features</strong>, or the one with the biggest numbers takes over the distance.</li>
+        <li>No training needed, but every prediction compares against all stored examples.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

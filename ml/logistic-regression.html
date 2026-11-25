@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Logistic Regression · Machine Learning · LearnAI</title>
+  <meta name="description" content="Predict yes/no with a probability: an S-shaped sigmoid curve for pass/fail from hours studied, a 2D decision boundary, and log-loss explained simply.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/logistic-regression.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="logistic-regression">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Logistic Regression</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Squash a straight-line score into an S-shaped curve so the model can say "72% chance of yes" instead of a raw number.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain what the sigmoid curve does and why we need it.</li>
+        <li>Read a decision boundary and the probability shading around it.</li>
+        <li>Explain log-loss as "how surprised the model was by the truth".</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Before the SSC results come out, your tutor guesses each student's chances. "Mitu studied 1 hour a day? Probably fails. Rafi studied 8 hours? Almost surely passes. Tania studied 4 hours? Hmm… about 50-50."</p>
+      <p>Notice that the tutor doesn't just say pass or fail. They give a <strong>confidence</strong> that rises smoothly with hours studied, from almost 0% to almost 100%. That smooth S-shaped rise is exactly what logistic regression draws.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-sig">
+      <div class="viz-head"><h3>Hours studied → chance of passing</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="sig-canvas" aria-label="Students plotted by hours studied: those who passed at the top, those who failed at the bottom. An S-shaped sigmoid curve gives the predicted chance of passing."></canvas>
+        <span class="viz-hint">Drag the ◆ handle left/right · or use the sliders</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Steepness w <output data-digits="1"></output></span>
+          <input type="range" id="sig-w" min="0" max="3" step="0.1" value="1" data-digits="1"></label>
+        <label class="control"><span class="row">Shift b <output data-digits="1"></output></span>
+          <input type="range" id="sig-b" min="-12" max="2" step="0.1" value="-2" data-digits="1"></label>
+        <div class="btn-row"><button class="btn" id="sig-fit">Best fit</button><button class="btn ghost" id="sig-reset">Reset</button></div>
+      </div>
+      <div class="readout">
+        <span class="stat" id="sig-ll-stat">Log-loss <b id="sig-ll">–</b></span>
+        <span class="stat">Accuracy (cut at 50%) <b id="sig-acc">–</b></span>
+        <span class="stat">50-50 point <b id="sig-mid">–</b></span>
+        <span class="stat">Tania (4 h) passes? <b id="sig-tania">–</b></span>
+      </div>
+      <p class="challenge" id="ch-sig"><span>Challenge: using the handle and sliders, get the log-loss <strong>below 0.42</strong>. Tip: the 50-50 point belongs where passes and fails mix.</span></p>
+      <figcaption>The dashed lines show how far each student is from the curve. A thick red one means the model was confident and <em>wrong</em>, and log-loss punishes those the most.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Make a score.</strong> Just like linear regression: score = w × hours + b. More hours means a higher score. But the score can be any number, like −7 or +12, which is not a probability.</li>
+      <li><strong>Squash it.</strong> Feed the score into the <span class="term" data-def="The S-shaped function 1 / (1 + e^(−z)). It turns any number into a value between 0 and 1.">sigmoid</span> function. Big positive scores become nearly 1 (100%), big negative scores become nearly 0, and a score of 0 becomes exactly 0.5. Now we have a probability.</li>
+      <li><strong>Draw the line between yes and no.</strong> Where the probability is exactly 50% is the <span class="term" data-def="The line (or point, or surface) where the model switches from predicting one class to the other.">decision boundary</span>. With one feature it's a single point (a number of hours). With two features it's a straight line.</li>
+      <li><strong>Score the model with log-loss.</strong> For every student, look at the probability the model gave to <em>what really happened</em>. If it said 95% pass and they passed, it gets a tiny penalty. If it said 95% pass and they <em>failed</em>, it gets a huge one. Averaging these penalties gives the <span class="term" data-def="Also called cross-entropy. The average of −log(probability given to the true answer). Low = confident and right; high = confident and wrong.">log-loss</span>.</li>
+      <li><strong>Train with gradient descent.</strong> There's no one-shot formula this time, so we walk w and b downhill on the log-loss, exactly like last lesson. That's what <strong>Best fit</strong> and <strong>Train</strong> do.</li>
+    </ol>
+
+    <figure class="viz" id="viz-lr2">
+      <div class="viz-head"><h3>Two features: a decision boundary with probability shading</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="lr2-canvas" aria-label="Students plotted by hours studied and classes attended. The background is shaded green where the model predicts pass and orange where it predicts fail, with a straight boundary line that can be dragged by two handles."></canvas>
+        <span class="viz-hint">Drag the two ● handles to move the line</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Confidence (steepness) <output></output></span>
+          <input type="range" id="lr2-k" min="2" max="40" step="1" value="10"></label>
+        <div class="btn-row"><button class="btn" id="lr2-train">Train (gradient descent)</button><button class="btn ghost" id="lr2-reset">Reset</button></div>
+      </div>
+      <div class="readout">
+        <span class="stat" id="lr2-ll-stat">Log-loss <b id="lr2-ll">–</b></span>
+        <span class="stat">Accuracy <b id="lr2-acc">–</b></span>
+        <span class="stat">Best possible log-loss <b id="lr2-best">–</b></span>
+        <span class="legend"><span><i style="background:var(--c3)"></i>passed</span><span><i style="background:var(--c2)"></i>failed</span></span>
+      </div>
+      <p class="challenge" id="ch-lr2"><span>Challenge: by dragging the handles and the confidence slider (no Train button!), get the log-loss <strong>below 0.32</strong>.</span></p>
+      <figcaption>The darker the shading, the more confident the model is. Turn the confidence up: the fade gets sharper, so right answers score better but wrong ones near the line cost more. The best log-loss needs a <em>balanced</em> confidence.</figcaption>
+    </figure>
+
+    <div class="example">
+      <h3>✍️ Worked example: computing log-loss by hand</h3>
+      <p>Model: <strong>chance of pass = sigmoid(hours − 4)</strong> (that's w = 1, b = −4). Useful values: sigmoid(2) ≈ 0.881, sigmoid(−2) ≈ 0.119, sigmoid(1) ≈ 0.731.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Student</th><th>Hours</th><th>Result</th><th>P(pass)</th><th>P(what happened)</th><th>Penalty −ln(…)</th></tr></thead>
+        <tbody>
+          <tr><td>Rafi</td><td>6</td><td>pass</td><td>0.881</td><td>0.881</td><td>0.127</td></tr>
+          <tr><td>Mitu</td><td>2</td><td>fail</td><td>0.119</td><td>1 − 0.119 = 0.881</td><td>0.127</td></tr>
+          <tr><td>Joy</td><td>5</td><td>fail</td><td>0.731</td><td>1 − 0.731 = 0.269</td><td>1.313</td></tr>
+        </tbody>
+      </table></div>
+      <p>Log-loss = (0.127 + 0.127 + 1.313) ÷ 3 ≈ <strong>0.522</strong>. Joy's surprise result costs ten times more than the others. And if a student who studied 9 hours failed, P(fail) would be only 1 − 0.993 = 0.007, for a penalty of about <strong>5.0</strong>. Being confidently wrong is very expensive.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"Logistic <em>regression</em> predicts a number, so it's for regression." Confusing name! It predicts a <em>probability of a class</em>, so it's used for <strong>classification</strong>: pass/fail, spam/not spam, fraud/normal. The "regression" part is the straight-line score hidden inside it.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula"><var>p</var> = σ(<var>z</var>) = 1 ⁄ (1 + <var>e</var><sup>−<var>z</var></sup>), &nbsp; <var>z</var> = <var>w</var>·<var>x</var> + <var>b</var></div>
+      <div class="formula">LogLoss = −<sup>1</sup>⁄<sub><var>n</var></sub> Σ [ <var>y</var><sub><var>i</var></sub> ln <var>p</var><sub><var>i</var></sub> + (1 − <var>y</var><sub><var>i</var></sub>) ln(1 − <var>p</var><sub><var>i</var></sub>) ]</div>
+      <p>The 50% boundary is where <var>z</var> = 0, which means <var>x</var> = −<var>b</var>/<var>w</var>. In 2D, <var>w</var><sub>1</sub><var>x</var><sub>1</sub> + <var>w</var><sub>2</sub><var>x</var><sub>2</sub> + <var>b</var> = 0 is a straight line, and the size of (<var>w</var><sub>1</sub>, <var>w</var><sub>2</sub>) sets how sharp the fade is. The gradient is neat: ∂Loss/∂<var>w</var> = <sup>1</sup>⁄<sub><var>n</var></sub> Σ (<var>p</var><sub><var>i</var></sub> − <var>y</var><sub><var>i</var></sub>) <var>x</var><sub><var>i</var></sub>, which is "error × input", just like linear regression. If the classes can be perfectly separated, the loss keeps falling as |<var>w</var>| → ∞, so libraries add <em>regularisation</em> (scikit-learn's <code>C</code>) to keep the weights finite. The <var>z</var> score is the <em>log-odds</em>: ln(<var>p</var>/(1−<var>p</var>)).</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Banks and mobile-finance apps use logistic-style models to score loan applications ("chance this person repays"). Doctors use risk scores, such as the chance of a heart problem given age, blood pressure and smoking. Email providers estimate the chance a message is spam. It's popular because it's fast, and because you can read off how much each feature pushes the odds up or down.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import log_loss
+
+hours  = np.array([[0.5],[1],[1.5],[2],[2.5],[3],[3.5],[4.5],[6],
+                   [3],[4],[5],[5.5],[6.5],[7],[8],[9]])
+passed = np.array([0,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,1,1])
+
+model = LogisticRegression(C=1e6).fit(hours, passed)   # big C = almost no regularisation
+w, b = model.coef_[0][0], model.intercept_[0]
+print(w, b, -b / w)                       # ~0.93, ~-4.06, 50-50 point ~4.4 hours
+print(model.predict_proba([[4]])[0, 1])   # chance Tania (4 h) passes
+print(log_loss(passed, model.predict_proba(hours)))   # ~0.405
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>The sigmoid of a score of <strong>0</strong> is…</p>
+        <div class="opts">
+          <button class="opt">0</button>
+          <button class="opt">0.5</button>
+          <button class="opt">1</button>
+        </div>
+        <p class="explain">σ(0) = 1 / (1 + e⁰) = 1 / 2 = 0.5. That's why the decision boundary sits exactly where the score is 0.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>Which prediction gets the <strong>biggest</strong> log-loss penalty? (The student actually failed.)</p>
+        <div class="opts">
+          <button class="opt">P(pass) = 0.10</button>
+          <button class="opt">P(pass) = 0.50</button>
+          <button class="opt">P(pass) = 0.95</button>
+        </div>
+        <p class="explain">The student failed, so we look at P(fail): 0.90, 0.50 and 0.05. The penalty −ln(P) is 0.11, 0.69 and 3.0. Confident and wrong (0.95) costs by far the most.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>In the 2D picture, what does turning <strong>up</strong> the confidence (steepness) do?</p>
+        <div class="opts">
+          <button class="opt">The fade from fail to pass gets sharper. The boundary line stays where it is.</button>
+          <button class="opt">It moves the boundary towards the passes.</button>
+          <button class="opt">It adds more students.</button>
+        </div>
+        <p class="explain">Steepness scales the score, so the probabilities change faster near the line. But the 50% line (score = 0) doesn't move.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Logistic regression is mainly used for…</p>
+        <div class="opts">
+          <button class="opt">Predicting a number such as rent.</button>
+          <button class="opt">Classification: predicting the chance of a yes/no outcome.</button>
+          <button class="opt">Grouping data without labels.</button>
+        </div>
+        <p class="explain">Despite the name, it's a classifier. Its output is a probability, which you then turn into yes/no with a cut-off, usually 50%. Lesson 10 shows why you might move that cut-off.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>Logistic regression = straight-line score → <strong>sigmoid</strong> → probability between 0 and 1.</li>
+        <li>The <strong>decision boundary</strong> is where the probability is 50%. In 2D it's a straight line.</li>
+        <li><strong>Log-loss</strong> measures surprise: confident and wrong is punished hardest.</li>
+        <li>It's trained by gradient descent and used for classification, despite its name.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
