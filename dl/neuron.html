@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Artificial Neuron · Deep Learning · LearnAI</title>
+  <meta name="description" content="Meet the artificial neuron: inputs, weights, a bias and a yes/no decision, explained with a 'should I go to the tea stall?' example you can play with.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/neuron.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="neuron">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>The Artificial Neuron</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A neuron multiplies each input by how much it cares about it, adds everything up with a starting nudge, and says "yes" if the total is big enough.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain what inputs, weights and a bias do, using an everyday decision.</li>
+        <li>Work out a neuron's answer by hand with a pen and paper.</li>
+        <li>Tune a neuron yourself so it follows a rule you choose.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>It's 5 pm. You're wondering: <em>should I go to the tea stall?</em> Your brain checks a few things. Is it raining? Do I have money for tea? Are my friends there?</p>
+      <p>Each thing matters a different amount to you. Rain pushes you to stay home. Having money pulls you towards the stall. Friends being there pulls you even more. You weigh it all up in a split second and decide: <strong>go</strong> or <strong>stay</strong>.</p>
+      <p>That little "weigh it up and decide" machine is exactly what an artificial neuron is.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-neuron">
+      <div class="viz-head"><h3>A neuron deciding about tea</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="neuron-canvas" aria-label="A neuron diagram. Three inputs, rain, money and friends, connect to a sum node. The line thickness and colour show each weight. The sum goes through a step function to a go or stay decision."></canvas>
+        <span class="viz-hint">Tap an input circle to switch it on/off</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">🌧 Rain weight <output data-digits="1"></output></span>
+          <input type="range" id="w-rain" min="-3" max="3" step="0.5" value="-2" data-digits="1"></label>
+        <label class="control"><span class="row">💰 Money weight <output data-digits="1"></output></span>
+          <input type="range" id="w-money" min="-3" max="3" step="0.5" value="3" data-digits="1"></label>
+        <label class="control"><span class="row">👫 Friends weight <output data-digits="1"></output></span>
+          <input type="range" id="w-friends" min="-3" max="3" step="0.5" value="1.5" data-digits="1"></label>
+        <label class="control"><span class="row">Bias (your mood) <output data-digits="1"></output></span>
+          <input type="range" id="bias" min="-3" max="3" step="0.5" value="-0.5" data-digits="1"></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Sum <b id="n-sum">–</b></span>
+        <span class="stat">Decision <b id="n-dec">–</b></span>
+        <span class="stat" id="n-match-stat">Rule rows matched <b id="n-match">–</b></span>
+      </div>
+      <div class="readout" style="font-family:var(--mono);font-size:.8rem" id="n-formula" aria-live="polite">–</div>
+      <div class="table-wrap" style="padding:0 16px">
+        <table id="truth" aria-label="Truth table comparing your rule with the neuron">
+          <thead><tr><th>🌧 Rain</th><th>💰 Money</th><th>👫 Friends</th><th>Rule says</th><th>Neuron says</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="challenge" id="ch-neuron"><span>Challenge: make the neuron follow this rule. <em>"I go only if I have money. Rain keeps me home, unless my friends are there."</em> Get all 8 rows of the table to match. (Tap a row to test it in the picture.)</span></p>
+      <figcaption>Blue lines push towards "go" and orange lines push towards "stay". Thicker lines matter more. A faded line means that input is off (0), so it adds nothing.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Inputs.</strong> The neuron gets some numbers. Here each one is 1 (yes) or 0 (no): rain = 1, money = 1, friends = 0.</li>
+      <li><strong>Weights.</strong> Each input is multiplied by its own <span class="term" data-def="A number that says how much an input matters, and in which direction. Positive pushes towards yes, negative pushes towards no.">weight</span>. A big positive weight means "this really pushes me to go". A negative weight means "this pushes me to stay".</li>
+      <li><strong>Bias.</strong> Then we add a <span class="term" data-def="An extra number added to the sum. It sets how easy or hard it is for the neuron to say yes, before looking at any input.">bias</span>. Think of it as your mood before you even look outside. Lazy mood? Negative bias. Tea craving? Positive bias.</li>
+      <li><strong>Sum.</strong> Add it all up. This total is called the <span class="term" data-def="The weighted sum: each input times its weight, all added together, plus the bias. Often written z.">weighted sum</span>.</li>
+      <li><strong>Decide.</strong> If the sum is above 0, the neuron says "go!" (1). Otherwise it says "stay" (0). The rule that turns the sum into an answer is called the <span class="term" data-def="The function that turns the weighted sum into the neuron's output. Here it's a simple step: above 0 means 1, otherwise 0. Next lesson has many more.">activation function</span>.</li>
+    </ol>
+
+    <div class="callout tip"><span class="label">A loose cousin of the brain cell</span>
+      <p>Real brain cells (neurons) get signals from many neighbours through tiny branches. Some signals excite the cell and some calm it down. If the total excitement is high enough, the cell "fires" and passes a signal on. Our artificial neuron borrows just that one idea: <em>add up pushes and pulls, then fire or don't</em>. Real brain cells are far more complex, so treat this as a friendly inspiration, not a copy.</p>
+    </div>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p>Weights: rain <strong>−2</strong>, money <strong>+3</strong>, friends <strong>+1.5</strong>. Bias <strong>−0.5</strong>. (These are the starting slider values.)</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Situation</th><th>Working</th><th>Sum</th><th>Decision</th></tr></thead>
+        <tbody>
+          <tr><td>Raining, have money, no friends (1, 1, 0)</td><td>(−2×1) + (3×1) + (1.5×0) − 0.5</td><td>0.5</td><td>0.5 &gt; 0 → ☕ Go</td></tr>
+          <tr><td>Raining, no money, friends there (1, 0, 1)</td><td>(−2×1) + (3×0) + (1.5×1) − 0.5</td><td>−1</td><td>−1 ≤ 0 → 🏠 Stay</td></tr>
+          <tr><td>Dry, no money, friends there (0, 0, 1)</td><td>(−2×0) + (3×0) + (1.5×1) − 0.5</td><td>1</td><td>1 &gt; 0 → ☕ Go (a friend might treat you!)</td></tr>
+        </tbody>
+      </table></div>
+      <p>Check the last row against the challenge rule: the rule says <em>stay</em> without money, but this neuron says <em>go</em>. That's one reason the starting weights fail the challenge.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"The neuron knows what rain is."</strong> It doesn't! It only sees numbers: 1 or 0. All its "knowledge" lives in the weights and the bias. Change those numbers and the same neuron makes completely different decisions. Learning, later in this course, simply means <em>finding good weights automatically</em>.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p>With inputs <var>x</var>₁…<var>x</var>ₙ, weights <var>w</var>₁…<var>w</var>ₙ and bias <var>b</var>, the neuron computes:</p>
+      <div class="formula"><var>z</var> = <span class="hl1"><var>w</var>₁<var>x</var>₁ + <var>w</var>₂<var>x</var>₂ + … + <var>w</var>ₙ<var>x</var>ₙ</span> + <span class="hl5"><var>b</var></span> = <var>w</var> · <var>x</var> + <var>b</var></div>
+      <div class="formula"><var>ŷ</var> = step(<var>z</var>) = 1 if <var>z</var> &gt; 0, else 0</div>
+      <p>This is the classic <strong>perceptron</strong> (Rosenblatt, 1958). The set of points where <var>z</var> = 0 is a flat boundary: a line in 2D, a plane in 3D, a "hyperplane" in more dimensions. A single neuron can only split its inputs with one flat cut. That's why it can learn AND and OR but not XOR. You'll see this in the next lesson.</p>
+      <p>Bias is just a weight on an input that is always 1. Moving the bias slides the boundary without tilting it.</p>
+      <p>The perceptron learning rule nudges weights after each mistake: <var>w</var> ← <var>w</var> + η(<var>y</var> − <var>ŷ</var>)<var>x</var>. Modern networks swap the step for smooth functions so they can use gradients instead (lesson 4).</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>A bank or mobile wallet like bKash might flag a payment as "check this" when several signals add up: an unusual amount, a new phone, a late hour. Each signal has a weight. Real systems use many neurons together, but the core is this same "weigh and add" step.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+
+x = torch.tensor([1., 1., 0.])      # rain, money, friends
+w = torch.tensor([-2., 3., 1.5])    # weights
+b = torch.tensor(-0.5)              # bias
+
+z = w @ x + b                       # weighted sum  -> 0.5
+go = (z &gt; 0).float()                # step activation -> 1.0
+print(z.item(), go.item())
+
+# In a real network you'd use a layer that holds w and b for you:
+neuron = torch.nn.Linear(in_features=3, out_features=1)
+with torch.no_grad():
+    neuron.weight[:] = w
+    neuron.bias[:] = b
+print(neuron(x))                    # tensor([0.5000])
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>A weight is negative. What does that input do to the decision?</p>
+        <div class="opts">
+          <button class="opt">Nothing. Negative weights are ignored.</button>
+          <button class="opt">It always forces the answer to "go".</button>
+          <button class="opt">When that input is on, it pushes the sum down, towards "stay".</button>
+        </div>
+        <p class="explain">A negative weight subtracts from the sum when its input is 1. In our tea example, rain has a negative weight, so rain makes "stay" more likely. It doesn't force anything on its own; other inputs can still outweigh it.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Inputs (1, 0, 1), weights (2, 5, −1), bias −0.5. What is the sum?</p>
+        <div class="opts">
+          <button class="opt">6.5</button>
+          <button class="opt">0.5</button>
+          <button class="opt">1.5</button>
+          <button class="opt">−1.5</button>
+        </div>
+        <p class="explain">(2×1) + (5×0) + (−1×1) − 0.5 = 2 + 0 − 1 − 0.5 = 0.5. The middle input is 0, so its big weight of 5 adds nothing.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>You make the bias much more negative. What happens?</p>
+        <div class="opts">
+          <button class="opt">The neuron says "yes" less often. It needs stronger inputs to reach above 0.</button>
+          <button class="opt">The neuron says "yes" more often.</button>
+          <button class="opt">The weights become negative too.</button>
+        </div>
+        <p class="explain">The bias is added to every sum, so a more negative bias pulls every sum down. You now need more or stronger positive inputs to get over 0. It's like being in a very lazy mood.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Where does a neuron keep what it has "learned"?</p>
+        <div class="opts">
+          <button class="opt">In its inputs.</button>
+          <button class="opt">In its weights and bias.</button>
+          <button class="opt">In the step function.</button>
+        </div>
+        <p class="explain">Inputs change every time (today's weather). The step rule is fixed. The weights and bias are the only parts that get tuned, so that's where the "knowledge" lives.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>A neuron does <strong>multiply → add → decide</strong>.</li>
+        <li><strong>Weights</strong> say how much each input matters and in which direction. The <strong>bias</strong> sets how easy "yes" is.</li>
+        <li>A single neuron draws one straight cut between "yes" and "no". To make curvy decisions we'll need many neurons and bendy activation functions.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

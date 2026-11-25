@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Activation Functions · Deep Learning · LearnAI</title>
+  <meta name="description" content="Step, sigmoid, tanh, ReLU, Leaky ReLU and GELU explained simply, with a draggable slope probe and an XOR demo that shows why neural networks need bends.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/activation-functions.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="activation-functions">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Activation Functions</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>An activation function bends a neuron's sum, and those bends let a network draw curvy decisions instead of only straight lines.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Recognise the six common activation functions by their shape.</li>
+        <li>Explain why a network without bends is no smarter than a single neuron.</li>
+        <li>Say why flat regions (tiny slopes) make learning slow.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Think of the volume knob on a tea stall's radio. A plain wire passes the signal straight through: double the input, double the sound. That's a <em>straight line</em>.</p>
+      <p>Now picture a knob with a personality. Below a certain point it stays silent. Above it, the sound grows steadily (that's ReLU). Or it fades in smoothly and then levels off, because the speaker can't get any louder (that's sigmoid). These "personalities" are activation functions. Without them, stacking lots of plain wires would still just be one plain wire.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-act">
+      <div class="viz-head"><h3>Six activation functions and their slopes</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="act-canvas" aria-label="A graph of the chosen activation function from x equals minus 6 to 6, with a draggable vertical probe showing the value and the slope (a tangent line) at that point."></canvas>
+        <span class="viz-hint">Drag left/right on the graph to move the probe</span>
+      </div>
+      <div class="controls">
+        <div class="btn-row" id="act-pick" role="group" aria-label="Choose activation function">
+          <button class="btn ghost" data-fn="step">Step</button>
+          <button class="btn" data-fn="sigmoid" aria-pressed="true">Sigmoid</button>
+          <button class="btn ghost" data-fn="tanh">Tanh</button>
+          <button class="btn ghost" data-fn="relu">ReLU</button>
+          <button class="btn ghost" data-fn="leaky">Leaky ReLU</button>
+          <button class="btn ghost" data-fn="gelu">GELU</button>
+        </div>
+        <label class="control"><span class="row">Probe x <output data-digits="1"></output></span>
+          <input type="range" id="probe-x" min="-6" max="6" step="0.1" value="1" data-digits="1"></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Function <b id="a-name">–</b></span>
+        <span class="stat">x <b id="a-x">–</b></span>
+        <span class="stat">Output f(x) <b id="a-y">–</b></span>
+        <span class="stat" id="a-slope-stat">Slope <b id="a-slope">–</b></span>
+      </div>
+      <p class="challenge" id="ch-act"><span>Challenge: pick <strong>Sigmoid</strong> and find a spot where its slope is below <strong>0.01</strong>. That's the "flat zone" where learning almost stops. Then switch to ReLU at the same x and compare.</span></p>
+      <figcaption>The coloured curve is the chosen function and the faint ones are the others. The short straight line through the dot is the slope. A steep line means a small change in x makes a big change in the output.</figcaption>
+    </figure>
+
+    <h3>Why bends matter: the XOR puzzle</h3>
+    <p>Here are four groups of points. Blue sits at bottom-left and top-right. Orange sits at top-left and bottom-right. Try to separate them with <em>one</em> straight line. You can't! This pattern is called <span class="term" data-def="Exclusive OR: true when exactly one of two inputs is on. Its points sit at opposite corners, so no single straight line can separate them.">XOR</span>.</p>
+    <figure class="viz" id="viz-xor">
+      <div class="viz-head"><h3>One neuron vs. a tiny network on XOR</h3><span class="badge">Interactive</span></div>
+      <div class="split">
+        <div class="viz-stage">
+          <canvas id="xor-lin" aria-label="Left panel: a single neuron's decision regions on the XOR points. It can only draw one straight boundary."></canvas>
+          <span class="viz-hint">1 neuron (a straight cut)</span>
+        </div>
+        <div class="viz-stage">
+          <canvas id="xor-net" aria-label="Right panel: a network with two hidden neurons. With a non-linear activation it can carve out a bent region that separates XOR."></canvas>
+          <span class="viz-hint">2 hidden neurons + activation</span>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="btn-row"><button class="btn" id="xor-train">▶ Train both</button><button class="btn ghost" id="xor-reset">Reset</button></div>
+        <label class="control"><span class="row">Hidden activation</span>
+          <select id="xor-act" aria-label="Hidden layer activation">
+            <option value="tanh">tanh (bendy)</option>
+            <option value="relu">ReLU (bendy)</option>
+            <option value="none">none (straight)</option>
+          </select></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Training step <b id="x-step">0</b></span>
+        <span class="stat" id="x-lin-stat">1 neuron accuracy <b id="x-lin">–</b></span>
+        <span class="stat" id="x-net-stat">Network accuracy <b id="x-net">–</b></span>
+      </div>
+      <p class="challenge" id="ch-xor"><span>Challenge: train the network with a bendy activation until it gets <strong>100%</strong>. Then switch to <strong>none (straight)</strong> and train again. Watch it get stuck just like the single neuron.</span></p>
+      <figcaption>The shading shows what each model would answer at every spot. Before training the shading is random. After training the network has a bent "corridor" while the single neuron still has one straight cut.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>The neuron adds up its inputs.</strong> Same as last lesson: weights × inputs + bias gives a sum, called <var>z</var>.</li>
+      <li><strong>The activation reshapes the sum.</strong> The sum is passed through a curve. The output of that curve is what the neuron sends on to the next layer.</li>
+      <li><strong>Why a curve and not a straight line?</strong> If every layer were straight, then a straight line of a straight line would still be a straight line. Ten layers would act like one. The bends are what let layers <em>add new abilities</em>. That's what makes the function <span class="term" data-def="Not a straight line. A non-linear function can bend, so stacking layers of it can build curvy shapes.">non-linear</span>.</li>
+      <li><strong>Meet the family.</strong>
+        <ul>
+          <li><b>Step</b>: on or off. Simple, but its slope is 0 everywhere, so it gives no hint about which way to improve.</li>
+          <li><b>Sigmoid</b>: a smooth S from 0 to 1. Great for "how likely?" answers at the final output.</li>
+          <li><b>Tanh</b>: like sigmoid but from −1 to 1, centred on 0.</li>
+          <li><b>ReLU</b>: "if negative, give 0. Otherwise pass it through." Fast and the most popular choice in hidden layers.</li>
+          <li><b>Leaky ReLU</b>: like ReLU, but negatives leak through a little, so the neuron never goes completely silent.</li>
+          <li><b>GELU</b>: a smooth version of ReLU, used in ChatGPT-style models.</li>
+        </ul></li>
+      <li><strong>Watch the slope.</strong> Learning (lesson 4) uses the <span class="term" data-def="How steep a curve is at a point: how much the output changes when the input changes a tiny bit. Also called the gradient or derivative.">slope</span> to know which way to adjust. Where a curve is flat, the slope is almost 0 and learning crawls. That's called <span class="term" data-def="When slopes multiplied through many layers become tiny, early layers get almost no learning signal and stop improving.">vanishing gradients</span>.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p>Put three sums, <var>z</var> = −2, 0 and 3, through each function (rounded to 3 decimals). Leaky ReLU here uses 0.01 for negatives, the PyTorch default. The graph above uses 0.1 so the leak is visible.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Function</th><th>z = −2</th><th>z = 0</th><th>z = 3</th></tr></thead>
+        <tbody>
+          <tr><td>Step (z &gt; 0)</td><td>0</td><td>0</td><td>1</td></tr>
+          <tr><td>Sigmoid</td><td>0.119</td><td>0.5</td><td>0.953</td></tr>
+          <tr><td>Tanh</td><td>−0.964</td><td>0</td><td>0.995</td></tr>
+          <tr><td>ReLU</td><td>0</td><td>0</td><td>3</td></tr>
+          <tr><td>Leaky ReLU (0.01)</td><td>−0.02</td><td>0</td><td>3</td></tr>
+          <tr><td>GELU</td><td>−0.046</td><td>0</td><td>2.996</td></tr>
+        </tbody>
+      </table></div>
+      <p>Now the slopes for sigmoid: 0.105 at −2, 0.25 at 0 and only 0.045 at 3. Even sigmoid's <em>steepest</em> point has slope 0.25. Hold that thought for the maths below.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"More layers always means a smarter network."</strong> Only if there are bends between them! Ten straight layers collapse into one straight layer. For example, doubling then tripling is the same as multiplying by 6. The activation function is what stops this collapse.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Name</th><th>f(z)</th><th>Slope f′(z)</th></tr></thead>
+        <tbody>
+          <tr><td>Sigmoid σ</td><td>1 / (1 + e<sup>−z</sup>)</td><td>σ(z)·(1 − σ(z)), at most 0.25</td></tr>
+          <tr><td>Tanh</td><td>(e<sup>z</sup> − e<sup>−z</sup>) / (e<sup>z</sup> + e<sup>−z</sup>)</td><td>1 − tanh²(z), at most 1</td></tr>
+          <tr><td>ReLU</td><td>max(0, z)</td><td>0 if z &lt; 0, 1 if z &gt; 0</td></tr>
+          <tr><td>Leaky ReLU</td><td>z if z &gt; 0, else αz</td><td>1 or α</td></tr>
+          <tr><td>GELU</td><td>z·Φ(z) (Φ = normal CDF)</td><td>Φ(z) + z·φ(z)</td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Why linear layers collapse:</strong> <var>W</var>₂(<var>W</var>₁<var>x</var> + <var>b</var>₁) + <var>b</var>₂ = (<var>W</var>₂<var>W</var>₁)<var>x</var> + (<var>W</var>₂<var>b</var>₁ + <var>b</var>₂). That is one matrix and one bias, so it is one linear layer.</p>
+      <p><strong>Vanishing gradients:</strong> backpropagation multiplies one slope per layer (the chain rule). With sigmoid each factor is at most 0.25. Through 10 layers that's at most</p>
+      <div class="formula">0.25<sup>10</sup> ≈ 0.00000095</div>
+      <p>So the first layers get about a millionth of the learning signal and barely change. ReLU's slope is exactly 1 for positive inputs, so the signal passes through undamped. That is a big reason deep networks became trainable around 2010–2012. The catch is "dead ReLUs": a neuron stuck in the negative side has slope 0 forever. Leaky ReLU and GELU soften that.</p>
+      <p><strong>XOR with two hidden units:</strong> one hidden neuron can learn "x OR y", the other "x AND y", and the output computes "OR but not AND". That's XOR. The bend in each hidden unit is what makes this possible.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>The image models that read cheque amounts or sort photos use ReLU in almost every layer. The language models behind chatbots use GELU. And when a mobile wallet app shows a "chance this is spam" score, that final number usually comes out of a sigmoid.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+z = torch.tensor([-2., 0., 3.])
+print(torch.sigmoid(z))          # tensor([0.1192, 0.5000, 0.9526])
+print(torch.tanh(z))             # tensor([-0.9640, 0.0000, 0.9951])
+print(torch.relu(z))             # tensor([0., 0., 3.])
+print(nn.LeakyReLU(0.01)(z))     # tensor([-0.0200, 0.0000, 3.0000])
+print(nn.GELU()(z))              # tensor([-0.0455, 0.0000, 2.9960])
+
+# A tiny XOR network: 2 inputs -&gt; 2 hidden (tanh) -&gt; 1 output
+xor_net = nn.Sequential(nn.Linear(2, 2), nn.Tanh(), nn.Linear(2, 1), nn.Sigmoid())
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>You stack 5 layers but use no activation function. What do you get?</p>
+        <div class="opts">
+          <button class="opt">A network 5 times smarter than one layer.</button>
+          <button class="opt">Something no better than a single straight-line layer.</button>
+          <button class="opt">A network that can solve XOR.</button>
+        </div>
+        <p class="explain">Without bends, the layers multiply together into one straight-line transformation. The extra layers add cost but no new ability.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>What does ReLU output for an input of −4?</p>
+        <div class="opts">
+          <button class="opt">−4</button>
+          <button class="opt">4</button>
+          <button class="opt">0</button>
+          <button class="opt">0.018</button>
+        </div>
+        <p class="explain">ReLU = max(0, z). Any negative number becomes 0. (0.018 is roughly what sigmoid would give.)</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Why do deep networks with sigmoid in every layer learn slowly?</p>
+        <div class="opts">
+          <button class="opt">Sigmoid's slope is small (0.25 at most), and the small slopes multiply through the layers.</button>
+          <button class="opt">Sigmoid is too slow for computers to calculate.</button>
+          <button class="opt">Sigmoid outputs can be negative.</button>
+        </div>
+        <p class="explain">Each layer multiplies the learning signal by a slope of 0.25 or less, so the signal shrinks very fast. That's the vanishing gradient problem. Sigmoid outputs are always between 0 and 1, never negative.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>An activation function <strong>bends</strong> the sum. The bends let stacked layers build curvy decisions.</li>
+        <li><strong>ReLU</strong> is the everyday choice for hidden layers. <strong>Sigmoid</strong> is good for a final "probability" output. <strong>GELU</strong> powers transformers.</li>
+        <li>Flat regions mean tiny slopes, and tiny slopes mean slow learning (vanishing gradients).</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
