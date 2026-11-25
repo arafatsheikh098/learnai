@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Decision Trees · Machine Learning · LearnAI</title>
+  <meta name="description" content="A game of smart yes/no questions: grow a decision tree one split at a time to predict street flooding in Chattogram, with Gini impurity and depth explained.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/decision-trees.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="decision-trees">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Decision Trees</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A decision tree asks a chain of yes/no questions, each chosen to split the data into purer groups, until it can make a confident guess.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Follow a tree from the top question down to a prediction.</li>
+        <li>Calculate Gini impurity and explain how the best question is chosen.</li>
+        <li>Explain why a very deep tree overfits.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>A good doctor at the upazila health complex doesn't run every test. They ask smart questions in order: "Fever for more than 3 days?" If yes: "Any rash?" If yes: "Platelets low?" Each answer narrows things down, and the <em>first</em> question is the one that rules out the most.</p>
+      <p>It's also like the game <strong>20 Questions</strong>. "Is it alive?" is a great first question because it splits everything roughly in half. A decision tree learns which questions to ask, and in which order, from the data.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-tree">
+      <div class="viz-head"><h3>Will this street flood? Growing a tree</h3><span class="badge">Interactive</span></div>
+      <div class="split">
+        <div class="viz-stage">
+          <p class="viz-sub">The map the tree draws</p>
+          <canvas id="tree-map" aria-label="Streets plotted by rainfall and height above the khal. The tree's yes/no questions cut the plot into rectangles, each shaded by its prediction."></canvas>
+        </div>
+        <div class="viz-stage">
+          <p class="viz-sub">The tree of questions</p>
+          <canvas id="tree-diagram" aria-label="The decision tree diagram. Each box is a question or a final answer, with its Gini impurity and counts."></canvas>
+        </div>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Max depth (questions in a row) <output></output></span>
+          <input type="range" id="tree-depth" min="1" max="6" step="1" value="3"></label>
+        <label class="control"><span class="row">Show test streets (hidden during training) <input type="checkbox" id="tree-test"></span></label>
+        <div class="btn-row">
+          <button class="btn" id="tree-grow">Grow 1 split</button>
+          <button class="btn ghost" id="tree-auto">▶ Grow to max depth</button>
+          <button class="btn ghost" id="tree-reset">Start over</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Questions (splits) <b id="tree-splits">0</b></span>
+        <span class="stat">Leaves <b id="tree-leaves">1</b></span>
+        <span class="stat">Train accuracy <b id="tree-train">–</b></span>
+        <span class="stat" id="tree-test-stat">Test accuracy <b id="tree-testacc">–</b></span>
+        <span class="legend"><span><i style="background:var(--c1)"></i>flooded</span><span><i style="background:var(--c2)"></i>stayed dry</span></span>
+      </div>
+      <div class="readout"><span class="stat">Path for the ✚ street <b id="tree-path">tap the map to drop a street</b></span></div>
+      <p class="challenge" id="ch-tree"><span>Challenge: build a tree with <strong>4 leaves or fewer</strong> that gets <strong>test accuracy of 85% or more</strong>. Then grow it all the way to depth 6. Does the training score keep rising? Does the test score?</span></p>
+      <figcaption>Each split draws one straight cut, across or along. The tree always picks the cut that makes the groups <em>purest</em> (lowest Gini). Tap the map to drop a new street and follow its path through the questions.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Start with everyone together.</strong> All streets sit in one group: the <span class="term" data-def="The top node of the tree, which holds all the training examples.">root</span>. It's a messy mix of flooded and dry.</li>
+      <li><strong>Measure the mess.</strong> We score how mixed a group is with <span class="term" data-def="1 − (share of class A)² − (share of class B)². 0 = pure (all one class); 0.5 = a perfect 50-50 mix for two classes.">Gini impurity</span>: 0 means everyone in the group has the same answer, and 0.5 means a perfect 50-50 mix.</li>
+      <li><strong>Try every question.</strong> For each feature, try every possible cut-off ("Rain more than 50 mm? 51? 52?…"). For each one, work out the Gini of the two groups it makes, weighted by group size.</li>
+      <li><strong>Keep the best question.</strong> The cut that lowers the mess the most becomes a <span class="term" data-def="A point in the tree where a yes/no question splits the examples into two groups.">split</span>. Then repeat the same process inside each new group.</li>
+      <li><strong>Stop and answer.</strong> Stop when a group is pure, or when you hit the <span class="term" data-def="The longest allowed chain of questions from root to leaf. A key setting to prevent overfitting.">max depth</span>. Each final group is a <span class="term" data-def="An end point of the tree. It gives the prediction: the majority answer of the training examples that landed there.">leaf</span>, and it predicts the majority answer of its streets.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: which first question is better?</h3>
+      <p>10 streets: <strong>6 flooded, 4 dry</strong>. Gini = 1 − 0.6² − 0.4² = 1 − 0.36 − 0.16 = <strong>0.48</strong>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Question</th><th>"Yes" group</th><th>"No" group</th><th>Weighted Gini</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Rain &gt; 80 mm?</strong></td>
+            <td>6 streets: 5 flooded, 1 dry<br>Gini = 1 − (5/6)² − (1/6)² ≈ 0.278</td>
+            <td>4 streets: 1 flooded, 3 dry<br>Gini = 1 − (1/4)² − (3/4)² = 0.375</td>
+            <td>0.6 × 0.278 + 0.4 × 0.375 ≈ <strong>0.317</strong></td></tr>
+          <tr><td><strong>Height &lt; 2 m?</strong></td>
+            <td>5 streets: 4 flooded, 1 dry<br>Gini = 1 − 0.8² − 0.2² = 0.32</td>
+            <td>5 streets: 2 flooded, 3 dry<br>Gini = 1 − 0.4² − 0.6² = 0.48</td>
+            <td>0.5 × 0.32 + 0.5 × 0.48 = <strong>0.40</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>The rain question drops the mess from 0.48 to 0.317. The height question only gets it to 0.40. So the tree asks about <strong>rain first</strong>.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"100% training accuracy means a perfect tree." A tree allowed to grow forever will carve a tiny box around every odd street, including the noisy ones. It ends up memorising the training data instead of learning the pattern, and it does <em>worse</em> on new streets. Limiting the depth is like telling the doctor "only ask what really matters".</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula">Gini(<var>S</var>) = 1 − Σ<sub><var>c</var></sub> <var>p</var><sub><var>c</var></sub>² &nbsp;&nbsp;&nbsp; cost(split) = <sup>|<var>S</var><sub>L</sub>|</sup>⁄<sub>|<var>S</var>|</sub> Gini(<var>S</var><sub>L</sub>) + <sup>|<var>S</var><sub>R</sub>|</sup>⁄<sub>|<var>S</var>|</sub> Gini(<var>S</var><sub>R</sub>)</div>
+      <p>The tree is built <em>greedily</em>: at each node it picks the (feature, threshold) pair with the lowest cost and never looks back. Candidate thresholds are the midpoints between neighbouring sorted values, so a node with <var>n</var> points and <var>d</var> features checks about <var>n</var>·<var>d</var> splits. This demo grows "best-first": the next split is the one that removes the most total impurity anywhere in the tree. An alternative to Gini is <em>entropy</em>, −Σ <var>p</var><sub><var>c</var></sub> log₂ <var>p</var><sub><var>c</var></sub>, which leads to "information gain". Ways to fight overfitting include <code>max_depth</code>, <code>min_samples_leaf</code> and cost-complexity pruning. Better still, average many trees, each trained on random samples: that's a <em>random forest</em>. Or add trees one by one, each fixing the last one's errors: that's <em>gradient boosting</em> (XGBoost, LightGBM).</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Banks use tree-based models to approve or flag loans, because they can explain the reason ("income below X and missed payments above Y"). Hospitals use triage flowcharts that are basically hand-made decision trees. Flood-warning teams combine rainfall, river level and tide in tree-based models. And random forests and boosted trees win a huge share of real-world competitions on table-shaped data.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.model_selection import train_test_split
+
+# X: [[rain_mm, height_m], ...]   y: 1 = flooded, 0 = dry
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+
+for depth in (1, 2, 3, 6, None):
+    tree = DecisionTreeClassifier(max_depth=depth, criterion="gini", random_state=0)
+    tree.fit(X_train, y_train)
+    print(depth, tree.score(X_train, y_train), tree.score(X_test, y_test))
+
+tree = DecisionTreeClassifier(max_depth=2).fit(X_train, y_train)
+print(export_text(tree, feature_names=["rain_mm", "height_m"]))   # the questions as text
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>A group has 5 flooded and 5 dry streets. What is its Gini impurity?</p>
+        <div class="opts">
+          <button class="opt">0</button>
+          <button class="opt">0.5</button>
+          <button class="opt">1</button>
+          <button class="opt">0.25</button>
+        </div>
+        <p class="explain">1 − 0.5² − 0.5² = 1 − 0.25 − 0.25 = 0.5, the messiest possible for two classes.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>How does the tree choose which question to ask at a node?</p>
+        <div class="opts">
+          <button class="opt">At random.</button>
+          <button class="opt">It always asks about the first column first.</button>
+          <button class="opt">It tries many questions and keeps the one that makes the two groups purest.</button>
+        </div>
+        <p class="explain">Every feature and cut-off is tried. The one with the lowest weighted Gini (the biggest drop in mess) wins.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Your tree scores 100% on training data but only 70% on test data. What's the best next step?</p>
+        <div class="opts">
+          <button class="opt">Limit the max depth (or require more streets per leaf).</button>
+          <button class="opt">Let it grow even deeper.</button>
+          <button class="opt">Test on the training data instead.</button>
+        </div>
+        <p class="explain">That gap is the classic sign of overfitting: the tree memorised noise. A shallower tree asks fewer, more general questions, and usually does better on new data.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>What does a leaf predict?</p>
+        <div class="opts">
+          <button class="opt">The average of all training data.</button>
+          <button class="opt">The majority answer of the training examples that ended up in that leaf.</button>
+          <button class="opt">Whatever the first example said.</button>
+        </div>
+        <p class="explain">Each leaf holds the training examples that answered the questions the same way. It predicts their most common label (or their average, for a regression tree).</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>A decision tree is a chain of <strong>yes/no questions</strong>. Leaves give the answer.</li>
+        <li>Each split is chosen to lower <strong>Gini impurity</strong> (mess) the most.</li>
+        <li>On a 2-feature plot, the tree cuts the space into <strong>rectangles</strong>.</li>
+        <li>Deep trees memorise noise. Control them with <strong>max depth</strong>, or use forests of trees.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

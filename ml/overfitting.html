@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overfitting &amp; Underfitting · Machine Learning · LearnAI</title>
+  <meta name="description" content="Memorising vs actually learning: fit curves of degree 1 to 15 to a tea stall's sales and watch training and test error form the famous U-curve.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/overfitting.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="overfitting">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Overfitting &amp; Underfitting</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A model that's too simple misses the pattern. A model that's too flexible memorises the noise. The goal is the one that does best on data it has <em>never</em> seen.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Spot underfitting and overfitting in a picture and in the numbers.</li>
+        <li>Explain why training error alone can fool you.</li>
+        <li>Name practical fixes: more data, simpler models, regularisation.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Two students prepare for the HSC. <strong>Sumi memorises</strong> the answers in last year's "suggestion" book, word for word. <strong>Arif works to understand</strong> the chapters. On last year's questions, Sumi scores 100% and Arif about 85%.</p>
+      <p>Then the real exam has <em>new</em> questions. Sumi is lost, because she learned the answers, not the ideas. Arif does fine. A model can be a Sumi too: perfect on its training data, useless on anything new. That is <strong>overfitting</strong>. A third student who only read the chapter titles would fail both exams. That's <strong>underfitting</strong>.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-of">
+      <div class="viz-head"><h3>Karim's tea stall: cups sold through the day</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="of-canvas" aria-label="Cups of tea sold at each hour of the day. Filled dots are training data, hollow dots are hidden test data. A polynomial curve of the chosen degree is fitted to the training dots."></canvas>
+        <span class="viz-hint">Move the degree slider</span>
+      </div>
+      <div class="viz-stage short">
+        <canvas id="of-chart" aria-label="Line chart of training error and test error for every polynomial degree from 1 to 15. Test error forms a U shape."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Curve flexibility (polynomial degree) <output></output></span>
+          <input type="range" id="of-degree" min="1" max="15" step="1" value="1"></label>
+        <div class="btn-row">
+          <button class="btn" id="of-more">+ Add 8 more days of data</button>
+          <button class="btn ghost" id="of-reset">Back to 12 points</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Training points <b id="of-n">12</b></span>
+        <span class="stat">Train error <b id="of-train">–</b></span>
+        <span class="stat" id="of-test-stat">Test error <b id="of-test">–</b></span>
+        <span class="stat" id="of-verdict-stat">Verdict <b id="of-verdict">–</b></span>
+        <span class="legend"><span><i style="background:var(--c1)"></i>train</span><span><i style="border:2px solid var(--c2)"></i>test</span></span>
+      </div>
+      <p class="challenge" id="ch-of"><span>Challenge: find the degree with the <strong>lowest test error</strong> (the bottom of the U). Then add more data a few times and push the degree to 15. Does the wild curve calm down?</span></p>
+      <figcaption>Errors are "typical miss in cups" (root mean squared error, RMSE), and the chart uses a log scale. Train error only ever goes <em>down</em> as the curve gets more flexible. Test error goes down, then shoots up. That U-shape is the whole story of this lesson.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Choose how flexible the model is.</strong> A straight line (degree 1) can only tilt. A degree-15 curve can bend 14 times. The more a model can bend, the higher its <span class="term" data-def="How flexible a model is: how many different shapes it can take. More capacity can fit more, including noise.">capacity</span>.</li>
+      <li><strong>Too stiff = underfitting.</strong> A line can't follow the morning rush and the evening adda. It's wrong on training <em>and</em> test data. This is <span class="term" data-def="When a model is too simple to capture the real pattern. Errors are high on both training and test data.">underfitting</span>.</li>
+      <li><strong>Too bendy = overfitting.</strong> A very flexible curve threads through every training dot, including random ups and downs (<span class="term" data-def="Random variation in data that isn't part of the real pattern, like a day when a festival brought extra customers.">noise</span>). Between and beyond the dots it swings wildly. Train error is tiny and test error is huge. This is <span class="term" data-def="When a model learns the training data's noise instead of the general pattern. Great on training data, bad on new data.">overfitting</span>.</li>
+      <li><strong>Judge on unseen data.</strong> Only the test (or validation) error tells you which model will work tomorrow. The sweet spot is at the bottom of the U-curve. We find it by trying several settings, a process called <span class="term" data-def="Splitting data into k parts, training on k−1 and checking on the remaining one, rotating through all parts.">cross-validation</span>.</li>
+      <li><strong>Fix overfitting.</strong> Get more data (noise averages out), use a simpler model, stop training earlier, or add <span class="term" data-def="A penalty for complexity (like very large weights), which nudges the model towards simpler, smoother answers.">regularisation</span>, which charges the model a "fee" for wild wiggles.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: the memoriser loses</h3>
+      <p>Training data (hour → cups, in tens): <strong>(1, 10), (2, 14), (3, 14), (4, 18)</strong>. The real pattern is about "2 × hour + 8", plus some noise.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Line: 2x + 8</th><th>Wiggly cubic through all 4 points</th></tr></thead>
+        <tbody>
+          <tr><td>Train errors</td><td>0, −2, 0, −2</td><td>0, 0, 0, 0</td></tr>
+          <tr><td>Train MSE</td><td>(0 + 4 + 0 + 4) ÷ 4 = <strong>2</strong></td><td><strong>0</strong> 🏆</td></tr>
+          <tr><td>Test: x = 2.5, real 14</td><td>predicts 13 → error² 1</td><td>predicts 14 → error² 0</td></tr>
+          <tr><td>Test: x = 5, real 17</td><td>predicts 18 → error² 1</td><td>predicts <strong>34</strong> → error² 289</td></tr>
+          <tr><td>Test MSE</td><td>(1 + 1) ÷ 2 = <strong>1</strong> 🏆</td><td>(0 + 289) ÷ 2 = <strong>144.5</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>The cubic "wins" training, with zero error, but it's a Sumi. Just one step past its data, it predicts 34 when the truth is 17. The plain line generalises far better. (Check the cubic: it's 10 + 4(x−1) − 2(x−1)(x−2) + ⁴⁄₃(x−1)(x−2)(x−3), and at x = 5 that's 10 + 16 − 24 + 32 = 34.)</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"Lower training error always means a better model." No! Training error rewards memorising. A lookup table that stores every answer scores a perfect 0, and it knows nothing. Always compare models on data they didn't train on.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths: bias and variance</h3>
+      <div class="formula">Expected test error = <span class="hl1">Bias²</span> + <span class="hl2">Variance</span> + <span class="hl3">Noise</span></div>
+      <p><strong>Bias</strong> is error from wrong assumptions (a line for a two-humped curve). <strong>Variance</strong> is how much the fitted curve would jump around if you redrew the training sample. <strong>Noise</strong> is the part no model can remove. More capacity lowers bias but raises variance. More data lowers variance, which is why the "+ Add data" button tames degree 15.</p>
+      <p>This demo fits <var>ŷ</var> = Σ<sub><var>k</var>=0..<var>d</var></sub> <var>c</var><sub><var>k</var></sub> <var>T</var><sub><var>k</var></sub>(<var>u</var>) by least squares. Here <var>u</var> is the hour rescaled to [−1, 1], and <var>T</var><sub><var>k</var></sub> are Chebyshev polynomials, which keep the maths numerically stable. A tiny ridge penalty λ‖<var>c</var>‖² (λ = 10⁻⁶) keeps the system solvable when there are more coefficients than points. Bigger λ is exactly the "regularisation" fix: in scikit-learn that's <code>Ridge(alpha=…)</code>.</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>A cricket analyst who builds a model on one season might "discover" that a batter always scores big on Tuesdays. That's noise, and it won't hold next season. Stock-tip channels that "predicted every crash" in hindsight are overfitting the past. In real ML projects, a big gap between training and validation scores is the first warning sign people look for.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import validation_curve
+
+# X: hours (n, 1), y: cups sold
+degrees = range(1, 16)
+model = make_pipeline(StandardScaler(), PolynomialFeatures(), StandardScaler(), Ridge(alpha=1e-6))
+train_scores, val_scores = validation_curve(
+    model, X, y, param_name="polynomialfeatures__degree",
+    param_range=degrees, cv=5, scoring="neg_root_mean_squared_error")
+
+best = degrees[np.argmax(val_scores.mean(axis=1))]
+print("best degree by cross-validation:", best)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>Train error 0.1, test error 45. What's going on?</p>
+        <div class="opts">
+          <button class="opt">Underfitting</button>
+          <button class="opt">A perfect model</button>
+          <button class="opt">Overfitting</button>
+        </div>
+        <p class="explain">Tiny training error plus big test error is the signature of memorising: the model learned the noise, not the pattern.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Train error 30, test error 31, and the curve is a straight line through clearly curved data. What's going on?</p>
+        <div class="opts">
+          <button class="opt">Underfitting: the model is too simple.</button>
+          <button class="opt">Overfitting: the model is too complex.</button>
+          <button class="opt">It's fine, because the errors are close together.</button>
+        </div>
+        <p class="explain">Both errors are high, and the model can't bend to follow the data. The gap is small, but it's small because the model is equally bad everywhere.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Which of these does <strong>not</strong> help fix overfitting?</p>
+        <div class="opts">
+          <button class="opt">Collecting more training data.</button>
+          <button class="opt">Making the model even more flexible.</button>
+          <button class="opt">Adding regularisation.</button>
+          <button class="opt">Using a simpler model.</button>
+        </div>
+        <p class="explain">More flexibility makes memorising <em>easier</em>, which is the opposite of what you want. The other three all reduce variance.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>How should you choose the polynomial degree?</p>
+        <div class="opts">
+          <button class="opt">Pick the one with the lowest training error.</button>
+          <button class="opt">Pick the one with the lowest error on validation/test data.</button>
+          <button class="opt">Always use the highest degree available.</button>
+        </div>
+        <p class="explain">Training error always prefers the most flexible model. Only error on unseen data shows which one generalises.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Underfitting</strong>: too simple, bad everywhere. <strong>Overfitting</strong>: memorises noise, great on train and bad on test.</li>
+        <li>Test error vs complexity makes a <strong>U-curve</strong>. Aim for the bottom.</li>
+        <li>Never pick a model by training error alone.</li>
+        <li>Fixes for overfitting: <strong>more data, simpler model, regularisation, early stopping</strong>.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
