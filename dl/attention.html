@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attention &amp; Transformers · Deep Learning · LearnAI</title>
+  <meta name="description" content="The idea behind ChatGPT-style models: tap a word and see which other words it pays attention to, learn queries, keys and values with a library analogy, and work through a softmax by hand.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/attention.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="attention">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Attention &amp; Transformers</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Attention lets every word look directly at every other word and decide how much each one matters to it right now. Transformers, the engines inside ChatGPT-style models, are built from stacks of it.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain attention as "each word asks a question and the most relevant words answer".</li>
+        <li>Describe queries, keys and values with a library analogy.</li>
+        <li>Compute a softmax by hand and say what multi-head attention adds.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Read this: <em>"The rickshaw driver gave the passenger his change because he was honest."</em> Who was honest? You instantly know it's the <strong>driver</strong>. Your brain linked "he" back to "driver", skipping right over "passenger", because handing back change is what an honest driver does.</p>
+      <p>Attention gives a network that same skill. For each word, it looks at all the other words and decides <em>who should I listen to?</em> Unlike an RNN, it doesn't have to squeeze everything through one memory; it can look straight back at any word, however far away.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-att">
+      <div class="viz-head"><h3>Who is each word paying attention to?</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="att-words" style="height:230px" aria-label="The sentence 'The rickshaw driver gave the passenger his change because he was honest'. When you tap a word, curved lines connect it to the other words, thicker for more attention, with percentages."></canvas>
+        <span class="viz-hint">Tap or hover a word</span>
+      </div>
+      <div class="viz-stage">
+        <canvas id="att-matrix" style="height:380px" aria-label="Attention heatmap: one row per word (the word doing the looking) and one column per word (the word being looked at). Darker cells mean more attention. Each row adds up to 100%."></canvas>
+      </div>
+      <div class="controls">
+        <div class="btn-row" id="att-heads" role="group" aria-label="Choose attention head">
+          <button class="btn ghost" data-head="0">Head 1: who is "he"?</button>
+          <button class="btn ghost" data-head="1">Head 2: neighbours</button>
+          <button class="btn" data-head="2" aria-pressed="true">Head 3: who did what?</button>
+          <button class="btn ghost" data-head="all">All 3 heads</button>
+        </div>
+        <label class="control" style="flex:0 0 auto;min-width:0;flex-direction:row;align-items:center;gap:8px">
+          <input type="checkbox" id="att-causal"> <span>Causal mask: words can only look <em>back</em> (GPT-style)</span></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Word <b id="att-q">–</b></span>
+        <span class="stat">Looks most at <b id="att-top">–</b></span>
+      </div>
+      <p class="challenge" id="ch-att"><span>Challenge: find the head that works out who "he" is. Tap <strong>"he"</strong> in each head until its strongest link (other than itself) is <strong>"driver"</strong> at more than 40%.</span></p>
+      <figcaption><strong>These weights are hand-designed for illustration</strong>, picked to look like patterns real trained models show. They are not output from a real model. Each row of the heatmap adds up to 100%, because softmax shares out one unit of attention.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Every word becomes three vectors.</strong> From each word's embedding, the network makes a <span class="term" data-def="What this word is looking for: its 'question' to the other words.">query</span> (what am I looking for?), a <span class="term" data-def="What this word offers: the 'label' other words' queries are matched against.">key</span> (what do I contain?) and a <span class="term" data-def="The actual information this word passes on when another word attends to it.">value</span> (what will I hand over if picked?).</li>
+      <li><strong>Score every pair.</strong> Compare a word's query with every word's key. A good match gives a high score. For "he", the key of "driver" matches well.</li>
+      <li><strong>Softmax the scores.</strong> <span class="term" data-def="Turns any list of scores into positive weights that add up to 1 (100%). Bigger scores get exponentially bigger shares.">Softmax</span> turns the scores into percentages that add up to 100%. These are the <span class="term" data-def="How much one word listens to each other word. A row of attention weights always sums to 1.">attention weights</span>, one row of the heatmap.</li>
+      <li><strong>Mix the values.</strong> The word's new representation is a weighted mix of everyone's values. "he" now carries a lot of "driver" inside it, so later layers know who was honest.</li>
+      <li><strong>Many heads at once.</strong> <span class="term" data-def="Running several attention operations in parallel, each with its own queries/keys/values, so different heads can track different relationships.">Multi-head attention</span> runs several of these side by side. One head might track pronouns, another the next-door word, another who-did-what. Their results are joined together.</li>
+      <li><strong>Stack it: the Transformer.</strong> A <span class="term" data-def="A network made of repeated blocks of multi-head attention plus a small feed-forward network, with shortcuts and normalisation. The architecture behind GPT, BERT and most modern AI.">Transformer</span> repeats "attention, then a small feed-forward network" dozens of times. Large language models have around 30 to 100+ such layers.</li>
+    </ol>
+
+    <div class="callout analogy"><span class="label">Queries, keys and values: the library</span>
+      <p>You walk into the Chattogram public library with a <strong>question</strong>: "books about cricket history" (your <em>query</em>). Every book has a <strong>label on its spine</strong> (its <em>key</em>). You compare your question with every label: good matches get a lot of your attention, poor matches get a glance. Then you read the <strong>contents</strong> (the <em>values</em>) of the books, mostly from the best matches. The answer you walk out with is a blend of those contents, weighted by how well each label matched.</p>
+    </div>
+
+    <h3>Softmax by hand</h3>
+    <figure class="viz" id="viz-softmax">
+      <div class="viz-head"><h3>"he" scores three candidate words</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage short">
+        <canvas id="sm-canvas" aria-label="Bar chart of three scores turned into softmax attention weights for driver, passenger and change."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Score: driver <output data-digits="1"></output></span><input type="range" id="sm-0" min="-2" max="4" step="0.5" value="2" data-digits="1"></label>
+        <label class="control"><span class="row">Score: passenger <output data-digits="1"></output></span><input type="range" id="sm-1" min="-2" max="4" step="0.5" value="1" data-digits="1"></label>
+        <label class="control"><span class="row">Score: change <output data-digits="1"></output></span><input type="range" id="sm-2" min="-2" max="4" step="0.5" value="0" data-digits="1"></label>
+      </div>
+      <div class="readout" style="font-family:var(--mono);font-size:.8rem" id="sm-calc">–</div>
+      <p class="challenge" id="ch-sm"><span>Challenge: give "driver" <strong>at least 80%</strong> of the attention without giving any score more than 3. (Hint: what happens when you push the <em>other</em> scores down?)</span></p>
+      <figcaption>Softmax: raise <em>e</em> to each score, then divide each by the total. Adding the same amount to every score changes nothing, because only the <em>gaps</em> between scores matter.</figcaption>
+    </figure>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p>Query = "he". Its scores against three keys: driver <strong>2</strong>, passenger <strong>1</strong>, change <strong>0</strong>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Word</th><th>Score</th><th>e<sup>score</sup></th><th>Weight = e<sup>score</sup> ÷ 11.107</th></tr></thead>
+        <tbody>
+          <tr><td>driver</td><td>2</td><td>7.389</td><td><strong>0.665</strong> (66.5%)</td></tr>
+          <tr><td>passenger</td><td>1</td><td>2.718</td><td>0.245 (24.5%)</td></tr>
+          <tr><td>change</td><td>0</td><td>1.000</td><td>0.090 (9.0%)</td></tr>
+          <tr><td><em>total</em></td><td></td><td>11.107</td><td>1.000</td></tr>
+        </tbody>
+      </table></div>
+      <p>Now mix the values. Say driver's value is [1, 0], passenger's is [0, 1] and change's is [0.5, 0.5]. The output for "he" is 0.665×[1, 0] + 0.245×[0, 1] + 0.090×[0.5, 0.5] = <strong>[0.710, 0.290]</strong>. It's mostly "driver", with a bit of "passenger".</p>
+    </div>
+
+    <h3>How ChatGPT-like models use this</h3>
+    <p>A language model is trained to <strong>predict the next token</strong> (a word or piece of a word). With the causal mask turned on, each word can only attend to words before it, so the model can't peek at the answer. Feed in <em>"The rickshaw driver gave the passenger his"</em>, and the last position's attention gathers what matters ("gave", "passenger", "his") and outputs a probability for every possible next token:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Next token</th><th>change</th><th>money</th><th>fare</th><th>ticket</th><th>…everything else</th></tr></thead>
+      <tbody><tr><td>Probability <small>(illustrative)</small></td><td>41%</td><td>22%</td><td>9%</td><td>4%</td><td>24%</td></tr></tbody>
+    </table></div>
+    <p>It picks one (say "change"), adds it to the text, and repeats. Every reply a chatbot writes is this loop, one token at a time.</p>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Attention weights show exactly why the model decided something."</strong> They're a helpful hint, not a full explanation. Real models have dozens of layers and heads, values get mixed and re-mixed, and researchers have shown that attention maps can be misleading on their own. Treat them like footprints, not a confession.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>Scaled dot-product attention</h3>
+      <p>Stack the queries, keys and values of all <var>n</var> tokens into matrices <var>Q</var>, <var>K</var> (<var>n</var>×<var>d<sub>k</sub></var>) and <var>V</var> (<var>n</var>×<var>d<sub>v</sub></var>), each a learned linear map of the embeddings: <var>Q</var> = <var>XW<sub>Q</sub></var>, <var>K</var> = <var>XW<sub>K</sub></var>, <var>V</var> = <var>XW<sub>V</sub></var>.</p>
+      <div class="formula">Attention(<var>Q</var>, <var>K</var>, <var>V</var>) = softmax( <var>QK</var>ᵀ / √<var>d<sub>k</sub></var> + <var>M</var> ) <var>V</var></div>
+      <p>The √<var>d<sub>k</sub></var> keeps dot products from growing with dimension. Without it, softmax saturates and gradients vanish. <var>M</var> is the mask: 0 where allowed, −∞ where blocked. For a causal (GPT) model, <var>M</var><sub><var>ij</var></sub> = −∞ for <var>j</var> &gt; <var>i</var>.</p>
+      <p><strong>Softmax:</strong> softmax(<var>s</var>)<sub><var>i</var></sub> = <var>e</var><sup><var>s<sub>i</sub></var></sup> / Σ<sub><var>j</var></sub> <var>e</var><sup><var>s<sub>j</sub></var></sup>. It is unchanged by adding a constant to every score, which is why implementations subtract the max first for numerical safety.</p>
+      <p><strong>Multi-head:</strong> run <var>h</var> heads with their own <var>W<sub>Q</sub></var>, <var>W<sub>K</sub></var>, <var>W<sub>V</sub></var> (each of size <var>d</var>/<var>h</var>), concatenate the outputs, and apply <var>W<sub>O</sub></var>. A Transformer block is: <var>x</var> + MHA(LN(<var>x</var>)), then <var>x</var> + FFN(LN(<var>x</var>)), with residual connections and layer normalisation. Attention alone has no sense of word order, so <em>positional encodings</em> are added to the embeddings.</p>
+      <p>Cost: the score matrix is <var>n</var>×<var>n</var>, so compute and memory grow with the square of the sequence length. That's why "context length" is a big deal for chatbots.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>ChatGPT, Claude, Gemini, Google Translate's Bangla ↔ English, and BanglaBERT (a Bangla language model built by researchers at BUET) are all Transformers. Even image models now use attention ("Vision Transformers"), treating patches of a photo like words in a sentence.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn.functional as F
+
+def attention(Q, K, V, causal=False):
+    d_k = Q.size(-1)
+    scores = Q @ K.transpose(-2, -1) / d_k ** 0.5      # (n, n)
+    if causal:
+        n = scores.size(-1)
+        mask = torch.triu(torch.ones(n, n, dtype=torch.bool), diagonal=1)
+        scores = scores.masked_fill(mask, float("-inf"))
+    weights = F.softmax(scores, dim=-1)                 # each row sums to 1
+    return weights @ V, weights
+
+print(F.softmax(torch.tensor([2., 1., 0.]), dim=0))    # tensor([0.6652, 0.2447, 0.0900])
+
+# Built-in multi-head attention:
+mha = torch.nn.MultiheadAttention(embed_dim=64, num_heads=4, batch_first=True)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="0">
+        <p>Scores [1, 1, 1] go through softmax. What are the weights?</p>
+        <div class="opts">
+          <button class="opt">[0.333, 0.333, 0.333]</button>
+          <button class="opt">[1, 1, 1]</button>
+          <button class="opt">[0.5, 0.25, 0.25]</button>
+        </div>
+        <p class="explain">Equal scores give equal shares. The weights must add up to 1, so each gets 1/3.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>In the library analogy, what is the <em>key</em>?</p>
+        <div class="opts">
+          <button class="opt">The question you bring.</button>
+          <button class="opt">The text inside the book.</button>
+          <button class="opt">The label on each book's spine that your question is matched against.</button>
+        </div>
+        <p class="explain">Query = your question, key = the label you match against, value = the content you take away.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Why does a GPT-style model use a causal mask?</p>
+        <div class="opts">
+          <button class="opt">To make attention faster.</button>
+          <button class="opt">It's trained to predict the next token, so each position must not see the words after it.</button>
+          <button class="opt">Because later words are never important.</button>
+        </div>
+        <p class="explain">If a position could look ahead, predicting the next word would be cheating: the answer would be right there. The mask hides the future during training.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>What's the main advantage of attention over a plain RNN for long sentences?</p>
+        <div class="opts">
+          <button class="opt">It uses no weights at all.</button>
+          <button class="opt">Any word can look directly at any other word, so nothing has to survive a long chain of memory updates.</button>
+          <button class="opt">It reads one word at a time, which is more careful.</button>
+        </div>
+        <p class="explain">An RNN squeezes everything through one memory, step by step, so early words fade. Attention connects every pair of words directly. It also processes all words in parallel, which suits GPUs.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Attention</strong>: every word scores every other word, softmaxes the scores, and mixes their values.</li>
+        <li><strong>Query</strong> = what I'm looking for, <strong>key</strong> = what I offer, <strong>value</strong> = what I pass on.</li>
+        <li><strong>Multi-head + stacking = Transformer</strong>. With a causal mask and next-token prediction, you get ChatGPT-style models.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

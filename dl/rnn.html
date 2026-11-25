@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recurrent Networks (RNNs) · Deep Learning · LearnAI</title>
+  <meta name="description" content="Networks with a memory: watch a sentence enter an unrolled RNN word by word, see early words fade from memory, and learn how LSTM/GRU gates fix it, all with a toy sentiment example.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/rnn.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="rnn">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Recurrent Networks (RNNs)</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>An RNN reads a sequence one item at a time and carries a "memory" from each step to the next, but plain RNNs forget early words fast, so LSTMs and GRUs add gates that choose what to write and what to erase.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain how an RNN reuses the same cell at every step, passing its memory along.</li>
+        <li>See why early words fade (vanishing memory) in a plain RNN.</li>
+        <li>Describe gates as "a notebook you choose to write in or erase".</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Your friend is telling you a long story on the phone while the bus rattles through Chattogram traffic. You can't remember every word. You keep a running <em>gist</em> in your head and update it with each new sentence.</p>
+      <p>A <strong>plain RNN</strong> is like a forgetful listener. Every new word pushes out half of what was there before, so by the end the opening is almost gone. An <strong>LSTM or GRU</strong> is a listener with a <strong>notebook</strong>. For each word they decide: <em>is this worth writing down?</em> (the important stuff, yes; "the", "a", "of", no) and <em>should I erase something?</em> (when the story says "but…", maybe!).</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-rnn">
+      <div class="viz-head"><h3>An unrolled RNN reading a review</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage" style="overflow-x:auto">
+        <canvas id="rnn-canvas" style="touch-action:pan-x pan-y" aria-label="An unrolled recurrent network. Each word enters its own copy of the same cell from below. Above each cell, a column of coloured squares shows the memory vector, which is passed to the next cell. Under each word, a percentage shows how much of it is still remembered."></canvas>
+      </div>
+      <div class="viz-stage short">
+        <canvas id="rnn-mem" aria-label="What is in memory right now: a stacked bar showing each word's share of the memory, plus the predicted mood." style="height:150px"></canvas>
+      </div>
+      <div class="controls">
+        <label class="control" style="min-width:240px"><span class="row">Sentence</span>
+          <select id="rnn-preset" aria-label="Preset sentence">
+            <option value="the tea at this stall is good">Short: the tea at this stall is good</option>
+            <option value="good tea is what the stall near the old bus station in chattogram sells every rainy evening">Long: good tea is what the stall near the old bus station…</option>
+            <option value="the biryani was great but the service was slow">With "but": the biryani was great but…</option>
+            <option value="the rickshaw ride was not bad">Negation: the rickshaw ride was not bad</option>
+            <option value="our team lost the toss but won the match in the last over">Cricket: lost the toss but won the match…</option>
+            <option value="custom">✏️ Type your own…</option>
+          </select>
+          <input id="rnn-text" type="text" maxlength="120" placeholder="Type a short review, e.g. the food was tasty" aria-label="Your own sentence" style="margin-top:6px;font:inherit;font-size:.9rem;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
+        </label>
+        <label class="control"><span class="row">Memory type</span>
+          <select id="rnn-mode" aria-label="Memory type">
+            <option value="rnn">Plain RNN (forgetful listener)</option>
+            <option value="lstm">LSTM / GRU (notebook with gates)</option>
+          </select></label>
+        <label class="control"><span class="row">Plain RNN: how much old memory it keeps <output data-digits="2"></output></span>
+          <input type="range" id="rnn-keep" min="0.3" max="0.9" step="0.05" value="0.5" data-digits="2"></label>
+        <div class="btn-row">
+          <button class="btn" id="rnn-step">Feed next word ▸</button>
+          <button class="btn ghost" id="rnn-play">▶ Read it all</button>
+          <button class="btn ghost" id="rnn-reset">Reset</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Words read <b id="rnn-count">0</b></span>
+        <span class="stat" id="rnn-first-stat">First word still remembered <b id="rnn-first">–</b></span>
+        <span class="stat">Key word <b id="rnn-key">–</b></span>
+        <span class="stat" id="rnn-pred-stat">Predicted mood <b id="rnn-pred">–</b></span>
+        <span class="stat">Actual mood <b id="rnn-truth">–</b></span>
+      </div>
+      <p class="challenge" id="ch-rnn"><span>Challenge: find a sentence where the <strong>plain RNN gets the mood wrong</strong> because it forgot the key word, but the <strong>LSTM/GRU gets it right</strong>. Read the whole sentence in LSTM mode to check. (Hint: put the important word right at the start of a long sentence.)</span></p>
+      <figcaption>Each column is the <em>same</em> cell, reused for the next word. The memory vector (coloured squares) flows left to right. Watch the "remembered" percentages under early words shrink as more words arrive. Tap a column to inspect it. This is a simplified toy memory so you can see who's still "in there", not a trained model.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Words become numbers.</strong> Each word is turned into a list of numbers called an <span class="term" data-def="A list of numbers that represents a word (or other item). Similar words end up with similar lists.">embedding</span>.</li>
+      <li><strong>One cell, used again and again.</strong> The RNN cell takes two things: the current word, and the memory from the previous step. It mixes them into a <em>new</em> memory, called the <span class="term" data-def="The RNN's memory: a vector passed from each step to the next, summarising everything read so far.">hidden state</span>. The same cell (same weights) is used for every word. That's the "recurrent" part.</li>
+      <li><strong>Unrolling.</strong> Drawing one copy of the cell per word, as in the picture, is called <em>unrolling</em>. It's still one cell, just shown at each moment in time.</li>
+      <li><strong>The answer comes from the final memory.</strong> After the last word, the hidden state is used to predict, for example, whether the review is happy or sad.</li>
+      <li><strong>The fading problem.</strong> Every step squeezes the old memory a little, so after many steps the first words have almost vanished. During training, the learning signal for early words fades the same way. That's <span class="term" data-def="In RNNs: information and gradients from early steps shrink exponentially as they pass through many steps, so long-range links are hard to learn.">vanishing gradients through time</span>.</li>
+      <li><strong>Gates to the rescue.</strong> An <span class="term" data-def="Long Short-Term Memory: an RNN cell with a separate 'cell state' and gates that decide what to forget, what to write and what to output.">LSTM</span> (and its simpler cousin the <span class="term" data-def="Gated Recurrent Unit: a simpler gated RNN with an update gate (how much to rewrite) and a reset gate.">GRU</span>) adds <span class="term" data-def="Little switches between 0 and 1, computed by the network itself, that control how much information flows: 0 = block, 1 = let through.">gates</span>. A <em>forget gate</em> decides what to erase, an <em>input gate</em> decides what to write, and an <em>output gate</em> decides what to show. Unimportant words barely touch the notebook, so important ones survive.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: watching a memory fade</h3>
+      <p>Take a one-number memory. A plain RNN keeps half of the old memory and adds the new input: <strong>memory = 0.5 × old + input</strong>. Feed it one important word (input 1) and then three boring ones (input 0):</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Step</th><th>Input</th><th>Plain RNN: 0.5 × old + input</th><th>Gated: important word written fully;<br>boring words: 0.9 × old + 0.1 × input</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>1 (important)</td><td>1</td><td>1 <small>(write gate wide open)</small></td></tr>
+          <tr><td>2</td><td>0</td><td>0.5</td><td>0.9</td></tr>
+          <tr><td>3</td><td>0</td><td>0.25</td><td>0.81</td></tr>
+          <tr><td>4</td><td>0</td><td>0.125</td><td>0.729</td></tr>
+        </tbody>
+      </table></div>
+      <p>After 10 more boring words the plain RNN would hold 0.5¹³ ≈ 0.0001 of the important word, which is basically nothing. The gated one holds 0.9¹³ ≈ 0.25, a quarter, still easy to notice.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"An RNN stores every word it has seen."</strong> It doesn't. It only has one fixed-size memory vector, and every word gets squeezed into it. That bottleneck is exactly why the next lesson's idea, <em>attention</em>, was such a breakthrough: instead of squeezing, it lets the model look back at every word directly.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p><strong>Vanilla RNN:</strong></p>
+      <div class="formula"><var>h</var><sub><var>t</var></sub> = tanh(<var>W</var><sub><var>h</var></sub><var>h</var><sub><var>t</var>−1</sub> + <var>W</var><sub><var>x</var></sub><var>x</var><sub><var>t</var></sub> + <var>b</var>)</div>
+      <p>Backpropagation through time multiplies one Jacobian per step: ∂<var>h</var><sub><var>T</var></sub>/∂<var>h</var><sub>1</sub> = Π<sub><var>t</var>=2..<var>T</var></sub> diag(1 − <var>h</var><sub><var>t</var></sub>²)·<var>W</var><sub><var>h</var></sub>. If the largest singular value of these factors is below 1, the product shrinks exponentially (vanishing). If it's above 1, it can explode (fixed with gradient clipping).</p>
+      <p><strong>LSTM</strong> (σ = sigmoid, ⊙ = element-wise product):</p>
+      <div class="formula"><var>f</var><sub><var>t</var></sub> = σ(<var>W</var><sub><var>f</var></sub>[<var>h</var><sub><var>t</var>−1</sub>, <var>x</var><sub><var>t</var></sub>] + <var>b</var><sub><var>f</var></sub>), &nbsp; <var>i</var><sub><var>t</var></sub> = σ(…), &nbsp; <var>o</var><sub><var>t</var></sub> = σ(…), &nbsp; <var>c̃</var><sub><var>t</var></sub> = tanh(…)</div>
+      <div class="formula"><var>c</var><sub><var>t</var></sub> = <span class="hl1"><var>f</var><sub><var>t</var></sub></span> ⊙ <var>c</var><sub><var>t</var>−1</sub> + <span class="hl2"><var>i</var><sub><var>t</var></sub></span> ⊙ <var>c̃</var><sub><var>t</var></sub>, &nbsp;&nbsp; <var>h</var><sub><var>t</var></sub> = <var>o</var><sub><var>t</var></sub> ⊙ tanh(<var>c</var><sub><var>t</var></sub>)</div>
+      <p>The cell state <var>c</var> is updated by <em>addition</em>, scaled by a forget gate the network controls. When <var>f</var> ≈ 1, information (and gradient) flows across many steps almost untouched. This "constant error carousel" is the whole trick.</p>
+      <p><strong>GRU:</strong> <var>h</var><sub><var>t</var></sub> = (1 − <var>z</var><sub><var>t</var></sub>) ⊙ <var>h</var><sub><var>t</var>−1</sub> + <var>z</var><sub><var>t</var></sub> ⊙ <var>h̃</var><sub><var>t</var></sub>, with an update gate <var>z</var> and a reset gate inside <var>h̃</var>. The visual above uses this exact "keep (1 − z), write z" mixing. In the plain RNN mode <var>z</var> is fixed, and in the gated mode <var>z</var> is high for meaningful words, tiny for filler and high for "but".</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Before transformers took over (around 2018), LSTMs powered Google Translate, phone keyboards' next-word suggestions, speech recognition and handwriting recognition, including early Bangla OCR and voice-typing systems. They're still used for time series, such as predicting electricity demand in Dhaka or river levels in the monsoon, where data arrives one step at a time.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+class SentimentRNN(nn.Module):
+    def __init__(self, vocab_size, emb=32, hidden=64, cell="lstm"):
+        super().__init__()
+        self.embed = nn.Embedding(vocab_size, emb)
+        rnn_cls = {"rnn": nn.RNN, "lstm": nn.LSTM, "gru": nn.GRU}[cell]
+        self.rnn = rnn_cls(emb, hidden, batch_first=True)
+        self.head = nn.Linear(hidden, 1)            # happy vs sad
+
+    def forward(self, token_ids):                   # (batch, seq_len)
+        x = self.embed(token_ids)                   # (batch, seq_len, emb)
+        outputs, _ = self.rnn(x)                    # hidden state at every step
+        last = outputs[:, -1, :]                    # memory after the last word
+        return self.head(last)                      # logit for "positive"
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>What makes a network "recurrent"?</p>
+        <div class="opts">
+          <button class="opt">It has many different layers for each word.</button>
+          <button class="opt">The same cell is reused at every step, and its memory is fed back in with the next input.</button>
+          <button class="opt">It reads the whole sentence at once.</button>
+        </div>
+        <p class="explain">"Recurrent" means the output (memory) loops back as an input at the next step, with the same weights each time.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>A plain RNN keeps 0.5 of its old memory each step. How much of the first word remains after 3 more words (with no new information about it)?</p>
+        <div class="opts">
+          <button class="opt">0.5</button>
+          <button class="opt">0.25</button>
+          <button class="opt">0.125</button>
+          <button class="opt">0</button>
+        </div>
+        <p class="explain">0.5 × 0.5 × 0.5 = 0.125. Each step halves it, so it fades exponentially but never quite reaches zero.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>In the "notebook" picture of an LSTM, what does the forget gate do?</p>
+        <div class="opts">
+          <button class="opt">Decides how much of the old notes to keep or erase.</button>
+          <button class="opt">Decides which word comes next.</button>
+          <button class="opt">Deletes the whole notebook after every word.</button>
+        </div>
+        <p class="explain">The forget gate is a number between 0 and 1 for each part of memory: 1 = keep it, 0 = erase it. The input gate decides what new to write.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>An RNN reads <strong>one step at a time</strong>, passing a memory (hidden state) forward.</li>
+        <li>Plain RNNs <strong>forget early steps</strong> exponentially fast: vanishing memory and vanishing gradients.</li>
+        <li><strong>LSTM/GRU gates</strong> choose what to write and what to erase, so important info survives long sequences.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
