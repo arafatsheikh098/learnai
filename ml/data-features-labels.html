@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data, Features &amp; Labels · Machine Learning · LearnAI</title>
+  <meta name="description" content="How a spreadsheet of Chattogram flat rents becomes points in space: features, labels, examples, and why we keep a test set aside.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/data-features-labels.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="data-features-labels">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Data, Features &amp; Labels</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Every row of a table is one example. Its columns are clues (features) plus the answer (label), and each row becomes a point a computer can do maths on.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Point at a table and say which columns are features and which is the label.</li>
+        <li>Picture each row as a dot in space.</li>
+        <li>Explain why we hide some data as a test set.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Your cousin is moving to Chattogram for a job and asks, "How much rent will I pay?" You call friends and write down each flat they know: <strong>size, distance from GEC Circle, which floor</strong>, and <strong>the rent</strong>. That notebook is your data.</p>
+      <p>Size, distance and floor are the <em>clues</em>. Rent is the <em>answer</em>. Once you have enough rows, you can guess the rent of a flat you've never seen. That is exactly what an ML model does.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-flats">
+      <div class="viz-head"><h3>From table to points</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="flat-canvas" aria-label="Scatter plot of Chattogram flats: the chosen feature on the horizontal axis and monthly rent on the vertical axis. Each dot is one row of the table below."></canvas>
+        <span class="viz-hint">Hover a dot or a table row</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Feature on the X axis</span>
+          <select id="flat-x">
+            <option value="floor">Floor number</option>
+            <option value="dist">Distance to GEC (km)</option>
+            <option value="size">Size (sqft)</option>
+          </select></label>
+        <label class="control"><span class="row">Test set <output id="flat-split-out" data-manual>0 flats</output></span>
+          <input type="range" id="flat-split" min="0" max="6" step="1" value="0"></label>
+        <div class="btn-row"><button class="btn ghost" id="flat-shuffle">Shuffle which flats are test</button></div>
+      </div>
+      <div class="readout">
+        <span class="stat">Examples (rows) <b>12</b></span>
+        <span class="stat">Features <b>3</b></span>
+        <span class="stat">Label <b>rent</b></span>
+        <span class="stat">Train / test <b id="flat-tt">12 / 0</b></span>
+        <span class="stat" id="flat-r-stat">Pattern strength <b id="flat-r">–</b></span>
+      </div>
+      <div class="table-wrap">
+        <table id="flat-table">
+          <thead><tr>
+            <th>Area <small>(just a name)</small></th>
+            <th class="num hl1">Size</th><th class="num hl1">Dist. GEC</th><th class="num hl1">Floor</th>
+            <th class="num hl2">Rent ৳</th><th>Set</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="challenge" id="ch-flats"><span>Challenge: find the feature whose dots line up best with rent (the tightest uphill or downhill trend). Then move the slider to keep <strong>25%</strong> of the flats aside as a test set.</span></p>
+      <figcaption><span class="hl1">Blue columns</span> are features (the clues). The <span class="hl2">orange column</span> is the label (the answer). Every row becomes one dot. Switch the X axis and see which clue tells you the most about rent.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Each row is one example.</strong> One flat = one row = one <span class="term" data-def="One row of data: a single case the model can learn from, like one flat.">example</span> (also called a sample or data point). More good rows means more to learn from.</li>
+      <li><strong>Clue columns are features.</strong> Size, distance and floor are the <span class="term" data-def="A measurable clue about an example, used as input to the model. Usually a column in your table.">features</span>. They're what we know <em>before</em> we know the answer.</li>
+      <li><strong>The answer column is the label.</strong> Rent is the <span class="term" data-def="The answer we want to predict for each example. Also called the target.">label</span> (or target). When the label is a number like rent, the task is called <span class="term" data-def="Predicting a number, like rent or price.">regression</span>. When it's a category like "ripe / not ripe", it's <span class="term" data-def="Predicting a category, like spam / not spam.">classification</span>.</li>
+      <li><strong>Rows become points.</strong> A flat with 3 features is a point in 3-D space: (size, distance, floor). We can only draw 2 axes, so the plot shows one feature against rent. The computer doesn't care: it handles 3, 30 or 3,000 features the same way.</li>
+      <li><strong>Hide a test set.</strong> Before training, put some rows aside. The model learns only from the <span class="term" data-def="The rows the model is allowed to learn from.">training set</span>. Then we check it on the <span class="term" data-def="Rows kept hidden during training, used only to check how well the model works on new data.">test set</span>, which it has never seen. That's the honest exam.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: an honest exam</h3>
+      <p>We have 12 flats and keep 25% for testing: 12 × 0.25 = <strong>3 test flats</strong>, leaving <strong>9 for training</strong>.</p>
+      <p>Say that from the training flats we guess a simple rule: <strong>rent ≈ ৳20 per sqft</strong>. Now we try it on the 3 hidden test flats:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Test flat</th><th>Size</th><th>Guess (20 × size)</th><th>Real rent</th><th>Off by</th></tr></thead>
+        <tbody>
+          <tr><td>Agrabad</td><td>850</td><td>৳17,000</td><td>৳14,000</td><td>৳3,000</td></tr>
+          <tr><td>Khulshi</td><td>1,600</td><td>৳32,000</td><td>৳32,000</td><td>৳0</td></tr>
+          <tr><td>Patenga</td><td>1,100</td><td>৳22,000</td><td>৳13,000</td><td>৳9,000</td></tr>
+        </tbody>
+      </table></div>
+      <p>Average miss = (3,000 + 0 + 9,000) ÷ 3 = <strong>৳4,000</strong>. Patenga is the big miss. It's 12 km from GEC, and our rule ignored distance. The test set showed us a real weakness, so next we should use the distance feature too.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"Just test the model on the same data it learned from." That's like letting students see the exam paper before the exam. They'll score 100% and learn nothing. Test rows must stay hidden until the very end, or the score lies to you.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>Data as a matrix</h3>
+      <p>Stack the feature columns into a matrix <var>X</var> with <var>n</var> rows (examples) and <var>d</var> columns (features). The labels form a vector <var>y</var>. Here <var>n</var> = 12 and <var>d</var> = 3:</p>
+      <div class="formula"><var>X</var> ∈ ℝ<sup>12×3</sup>, &nbsp; <var>y</var> ∈ ℝ<sup>12</sup>, &nbsp; row <var>i</var>: <var>x</var><sub><var>i</var></sub> = (size, dist, floor), <var>y</var><sub><var>i</var></sub> = rent</div>
+      <p>A model is a function <var>f</var> with <var>f</var>(<var>x</var><sub><var>i</var></sub>) ≈ <var>y</var><sub><var>i</var></sub>. The "pattern strength" in the readout is the <em>correlation</em> <var>r</var> between one feature and rent. It runs from −1 (perfect downhill line) through 0 (no straight-line pattern) to +1 (perfect uphill line). With this data, size gives <var>r</var> ≈ 0.92, distance ≈ −0.51 and floor ≈ 0.28. The area name is just an ID. To use it as a feature you'd first turn it into numbers, for example with <em>one-hot encoding</em> (one yes/no column per area). Real projects often split three ways: train / <em>validation</em> (for tuning settings) / test (touched once, at the end).</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Property sites like Bproperty use the same kind of table (size, area, floor, facing, parking) to suggest a fair rent. Weather services use rainfall, river level and tide as features to forecast flooding in the monsoon. Your exam marks, attendance and class tests could be features for predicting a final result.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>import pandas as pd
+from sklearn.model_selection import train_test_split
+
+df = pd.DataFrame({
+    "size":  [850, 1200, 1600, 900, 700, 1000, 950, 1400, 1100, 800, 1250, 1050],
+    "dist":  [3.5, 2.0, 2.5, 7.0, 1.5, 1.8, 4.0, 1.2, 12.0, 5.5, 3.8, 6.5],
+    "floor": [2, 5, 6, 3, 4, 1, 7, 3, 2, 5, 8, 4],
+    "rent":  [14000, 22000, 32000, 12000, 13000, 17000, 14500, 28000, 13000, 11000, 21000, 14000],
+})
+X = df[["size", "dist", "floor"]]   # features: the clues
+y = df["rent"]                       # label: the answer
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=0)   # 9 train rows, 3 test rows
+print(X_train.shape, X_test.shape)          # (9, 3) (3, 3)
+print(df.corr()["rent"].round(2))           # pattern strength of each column
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>In the flat table, which one is the <strong>label</strong>?</p>
+        <div class="opts">
+          <button class="opt">Size in sqft</button>
+          <button class="opt">Distance to GEC</button>
+          <button class="opt">Monthly rent</button>
+          <button class="opt">The area name</button>
+        </div>
+        <p class="explain">Rent is what we want to predict, so it's the label. Size, distance and floor are features: clues we know beforehand.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Why do we keep a test set hidden during training?</p>
+        <div class="opts">
+          <button class="opt">To check how the model does on data it has never seen.</button>
+          <button class="opt">To make training faster.</button>
+          <button class="opt">Because the computer can't read all rows at once.</button>
+        </div>
+        <p class="explain">The point of a model is to work on <em>new</em> cases. Testing on unseen rows is the only honest way to measure that.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>You have 200 rows and use a 20% test split. How many rows does the model train on?</p>
+        <div class="opts">
+          <button class="opt">40</button>
+          <button class="opt">160</button>
+          <button class="opt">200</button>
+          <button class="opt">180</button>
+        </div>
+        <p class="explain">20% of 200 = 40 rows for testing, so 200 − 40 = 160 rows for training.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Predicting <em>whether</em> it will flood tomorrow (yes/no) is…</p>
+        <div class="opts">
+          <button class="opt">Regression, because rain is a number.</button>
+          <button class="opt">Classification, because the answer is a category.</button>
+          <button class="opt">Neither. It's not ML.</button>
+        </div>
+        <p class="explain">What decides it is the <em>label</em>, not the features. A yes/no answer is a category, so this is classification. Predicting <em>how many cm</em> of water would be regression.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Row = example. Feature = clue column. Label = answer column.</strong></li>
+        <li>Each example is a point in "feature space", one axis per feature.</li>
+        <li>Number label → regression. Category label → classification.</li>
+        <li>Always keep a <strong>test set</strong> the model never sees during training.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

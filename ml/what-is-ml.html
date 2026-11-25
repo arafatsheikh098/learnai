@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What is Machine Learning? · Machine Learning · LearnAI</title>
+  <meta name="description" content="Rules vs learning from examples: sort mangoes into ripe and unripe, and watch a computer learn its own rule from the mangoes you taste.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/what-is-ml.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="what-is-ml">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>What is Machine Learning?</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Instead of writing the rule ourselves, we show the computer lots of examples and let it work out the rule.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain the difference between a hand-written rule and a learned rule.</li>
+        <li>Say why learned rules can adapt when the world changes.</li>
+        <li>Spot machine learning in apps you already use.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Your nani can pick a ripe mango at the bazaar in one second. Ask her <em>how</em>, and she struggles: "It just looks right… it feels soft… it smells sweet." She never learned a written rule. She learned from <strong>thousands of mangoes</strong> she has squeezed, sniffed and tasted over the years.</p>
+      <p>Machine learning teaches a computer the same way: give it many examples with the right answers, and it finds the pattern on its own.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-mango">
+      <div class="viz-head"><h3>The mango sorter: rule vs learning</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="mango-canvas" aria-label="A basket of mangoes plotted by skin colour (left to right, green to yellow) and softness (bottom to top). Tap a mango to taste it and teach the computer."></canvas>
+        <span class="viz-hint">Tap a mango to taste it</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Mango batch</span>
+          <select id="mango-batch">
+            <option value="amrapali">Amrapali (turns yellow when ripe)</option>
+            <option value="langra">Langra (stays green when ripe!)</option>
+          </select></label>
+        <label class="control"><span class="row">Show the hand-written rule <input type="checkbox" id="mango-hand" checked></span></label>
+        <div class="btn-row">
+          <button class="btn" id="mango-taste">Taste 3 random</button>
+          <button class="btn ghost" id="mango-new">New basket</button>
+          <button class="btn ghost" id="mango-reset">Forget tastes</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Mangoes tasted <b id="mango-n">0</b></span>
+        <span class="stat" id="mango-learned-stat">Learned rule correct <b id="mango-learned">–</b></span>
+        <span class="stat" id="mango-hand-stat">Hand-written rule correct <b id="mango-handacc">–</b></span>
+      </div>
+      <div class="readout legend">
+        <span><i style="background:var(--c2)"></i>tasted: ripe</span>
+        <span><i style="background:var(--c1)"></i>tasted: not ripe</span>
+        <span><i style="border:2px solid var(--muted)"></i>not tasted yet</span>
+        <span>✕ = average of each pile</span>
+        <span style="color:var(--c4)">┊ hand-written rule (colour &gt; 5)</span>
+        <span>━ learned rule</span>
+      </div>
+      <p class="challenge" id="ch-mango"><span>Challenge: switch to the <strong>Langra</strong> batch. Taste <strong>6 mangoes or fewer</strong> and get the learned rule to 90% correct. The hand-written rule can't manage that.</span></p>
+      <figcaption>The hand-written rule only looks at colour, because someone wrote <code>if colour &gt; 5: ripe</code>. The learned rule draws its own line from the mangoes <em>you</em> tasted. Watch which one survives the Langra batch.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>The old way: write the rule.</strong> A programmer thinks hard and types a rule like "if the skin is yellow, it's ripe". This is a <span class="term" data-def="A list of exact instructions a person writes for the computer to follow, step by step.">hand-written rule</span>. It works only as well as the programmer's guess.</li>
+      <li><strong>Collect examples.</strong> We taste some mangoes and write down each one's colour, softness and the true answer (ripe or not). Each of these is an <span class="term" data-def="One recorded case, such as one mango with its colour, softness and whether it was ripe.">example</span>. The true answer is called the <span class="term" data-def="The right answer we want the computer to learn to predict, such as 'ripe' or 'not ripe'.">label</span>.</li>
+      <li><strong>Let the computer find the pattern.</strong> A learning method looks at all the examples and draws its own dividing line. That line is the <span class="term" data-def="The rule the computer learned from examples. You can then use it on new cases.">model</span>. Finding it is called <span class="term" data-def="The step where the computer looks at the examples and adjusts its rule to fit them.">training</span>.</li>
+      <li><strong>Use it on new mangoes.</strong> A new mango arrives. The model checks which side of the line it falls on and makes a <span class="term" data-def="The model's answer for a new case it has not seen before.">prediction</span>. Nobody had to write a rule.</li>
+      <li><strong>When the world changes, re-train.</strong> Langra mangoes stay green when ripe, which breaks the colour rule. With ML, you don't rewrite code. You just taste a few Langras and the line moves on its own.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: the "nearest pile" rule</h3>
+      <p>The sorter above uses a very simple learning method. It works out the <strong>average</strong> ripe mango and the <strong>average</strong> unripe mango. Then it says each new mango belongs to the pile whose average is closer. Let's do it by hand. Colour and softness both go from 0 to 10.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Mango</th><th>Colour</th><th>Softness</th><th>Label</th></tr></thead>
+        <tbody>
+          <tr><td>A</td><td>8</td><td>7</td><td>ripe</td></tr>
+          <tr><td>B</td><td>6</td><td>9</td><td>ripe</td></tr>
+          <tr><td>C</td><td>2</td><td>3</td><td>not ripe</td></tr>
+          <tr><td>D</td><td>4</td><td>1</td><td>not ripe</td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Average ripe</strong> = ((8+6)/2, (7+9)/2) = <strong>(7, 8)</strong>. <strong>Average not ripe</strong> = ((2+4)/2, (3+1)/2) = <strong>(3, 2)</strong>.</p>
+      <p><strong>New mango (5, 6):</strong> squared distance to ripe = (5−7)² + (6−8)² = 4 + 4 = <strong>8</strong>. To not ripe = (5−3)² + (6−2)² = 4 + 16 = <strong>20</strong>. 8 is smaller, so the model says <strong>ripe</strong>. The hand rule says "colour 5 is not more than 5, so not ripe", even though the mango is soft.</p>
+      <p><strong>New mango (6, 3):</strong> to ripe = 1 + 25 = <strong>26</strong>. To not ripe = 9 + 1 = <strong>10</strong>. So the model says <strong>not ripe</strong>: it is yellow-ish but still hard. The hand rule says "colour 6 &gt; 5, so ripe", and you'd get a sour bite.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"Machine learning means the computer thinks like a human." No. It finds patterns in numbers. The sorter has no idea what a mango tastes like. It only knows two numbers per mango and which pile you put it in. If your examples are wrong or one-sided, its rule will be wrong too.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths of the nearest-pile rule</h3>
+      <p>Call the average of the ripe examples <var>μ</var><sub>R</sub> and the average of the unripe ones <var>μ</var><sub>U</sub>. A new mango <var>x</var> is predicted ripe when it is closer to <var>μ</var><sub>R</sub>:</p>
+      <div class="formula">‖<var>x</var> − <var>μ</var><sub>R</sub>‖² &lt; ‖<var>x</var> − <var>μ</var><sub>U</sub>‖²</div>
+      <p>Expand both sides and the <var>x</var>·<var>x</var> terms cancel. What's left is a straight-line test: <var>w</var>·<var>x</var> &gt; <var>t</var>, with <var>w</var> = <var>μ</var><sub>R</sub> − <var>μ</var><sub>U</sub> and <var>t</var> = (‖<var>μ</var><sub>R</sub>‖² − ‖<var>μ</var><sub>U</sub>‖²)/2. So the boundary is the line exactly halfway between the two averages, at right angles to the line joining them. This is called a <em>nearest-centroid classifier</em>. Most ML models follow the same recipe: pick a family of rules (here, straight lines), then let the data choose the best one.</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Gmail's spam filter learned from millions of emails people marked as spam. Your phone keyboard learned which Bangla or English word you probably want next. bKash and banks learn what "normal" spending looks like so they can flag strange transactions. Facebook learned whose photos you like. Nobody wrote those rules by hand. There are far too many of them.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>from sklearn.neighbors import NearestCentroid
+
+# each row: [colour, softness]  (0 = green/hard, 10 = yellow/soft)
+X = [[8, 7], [6, 9], [2, 3], [4, 1]]
+y = ["ripe", "ripe", "not ripe", "not ripe"]   # the labels
+
+model = NearestCentroid()
+model.fit(X, y)                    # training: learn the two averages
+
+print(model.centroids_)            # [[3, 2], [7, 8]]
+print(model.predict([[5, 6], [6, 3]]))   # ['ripe' 'not ripe']
+
+# compare with a hand-written rule
+def hand_rule(colour, softness):
+    return "ripe" if colour > 5 else "not ripe"
+print(hand_rule(5, 6), hand_rule(6, 3))  # not ripe, ripe  (both wrong!)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>What is the key difference between machine learning and a normal program?</p>
+        <div class="opts">
+          <button class="opt">ML programs are always written in Python.</button>
+          <button class="opt">In ML, the computer works out the rule from examples instead of a person writing it.</button>
+          <button class="opt">ML programs never make mistakes.</button>
+        </div>
+        <p class="explain">The big idea is <em>who writes the rule</em>. In ML it comes from the data. The language doesn't matter, and ML models make mistakes all the time. We just try to keep them rare.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>Why did the hand-written rule fail on Langra mangoes?</p>
+        <div class="opts">
+          <button class="opt">Langra mangoes are always unripe.</button>
+          <button class="opt">The computer was too slow.</button>
+          <button class="opt">The rule only checked colour, and Langra stays green even when ripe.</button>
+        </div>
+        <p class="explain">The rule's author assumed "yellow = ripe". That was true for Amrapali but not for Langra. A learned rule just needs a few new Langra examples to fix itself.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>In the sorter, what is the <strong>label</strong> of a mango?</p>
+        <div class="opts">
+          <button class="opt">The right answer: ripe or not ripe.</button>
+          <button class="opt">Its skin colour.</button>
+          <button class="opt">Its position in the basket.</button>
+        </div>
+        <p class="explain">The label is the answer we want to predict. Colour and softness are the clues we use to predict it. Next lesson calls these clues <em>features</em>.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Which task is the <em>best</em> fit for machine learning?</p>
+        <div class="opts">
+          <button class="opt">Adding up a shop's bill.</button>
+          <button class="opt">Guessing which bKash transactions might be fraud, based on millions of past ones.</button>
+          <button class="opt">Converting taka to paisa.</button>
+        </div>
+        <p class="explain">Adding a bill or converting units has an exact, simple rule, so just write it. Fraud patterns are messy and keep changing. Learning them from past examples works far better than guessing rules by hand.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Normal programming:</strong> rules + data → answers. <strong>Machine learning:</strong> data + answers → rules.</li>
+        <li>A <strong>model</strong> is the rule the computer learned. <strong>Training</strong> is how it learns that rule.</li>
+        <li>Learned rules adapt when you give them new examples. Hand-written rules have to be rewritten.</li>
+        <li>A model is only as good as its examples.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
