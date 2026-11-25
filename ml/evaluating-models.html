@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evaluating Models · Machine Learning · LearnAI</title>
+  <meta name="description" content="Accuracy, precision, recall, F1 and ROC, explained with a bKash-style fraud detector: move the threshold, watch the confusion matrix, and spot the 99% accuracy trap.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/evaluating-models.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="evaluating-models">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Evaluating Models</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>"How often is it right?" isn't enough. You also need to know <em>which</em> mistakes it makes, because missing a fraud and annoying an honest customer cost very different amounts.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Read a confusion matrix: caught, missed, false alarms, correctly ignored.</li>
+        <li>Calculate accuracy, precision, recall and F1 by hand.</li>
+        <li>Explain the accuracy trap on imbalanced data, and read an ROC curve.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Imagine you guard a mobile-money app like bKash. Each day there are thousands of transactions, and only a handful are fraud. A model gives every transaction a <strong>suspicion score</strong> from 0 to 1. You choose a <strong>cut-off</strong>: anything above it gets blocked and checked.</p>
+      <p>Set the cut-off low and you catch every thief, but you also block a rickshaw-wala's honest ৳500 transfer to his family in the village. Set it high and honest customers are happy, but thieves slip through. There's no free lunch, only trade-offs. This lesson gives you the numbers to talk about them.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-ev">
+      <div class="viz-head"><h3>The fraud detector's cut-off</h3><span class="badge">Interactive</span></div>
+      <div class="split">
+        <div class="viz-stage">
+          <p class="viz-sub">Every transaction by its score</p>
+          <canvas id="ev-scores" aria-label="Transactions spread by suspicion score from 0 to 1: frauds on the top row, honest ones on the bottom row. A vertical cut-off line marks which are flagged."></canvas>
+        </div>
+        <div class="viz-stage">
+          <p class="viz-sub">Confusion matrix (1 dot = 1 transaction)</p>
+          <canvas id="ev-matrix" aria-label="A 2 by 2 confusion matrix drawn as dots: caught fraud, missed fraud, false alarms, and correctly ignored honest transactions."></canvas>
+        </div>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Cut-off: flag if score ≥ <output data-digits="2"></output></span>
+          <input type="range" id="ev-t" min="0" max="1" step="0.01" value="0.5" data-digits="2"></label>
+        <label class="control"><span class="row">Data</span>
+          <select id="ev-data">
+            <option value="practice">Practice: 200 transactions, 10% fraud</option>
+            <option value="real">Real life: 1,000 transactions, 1% fraud</option>
+          </select></label>
+        <div class="btn-row">
+          <button class="btn ghost" id="ev-lazy">😴 Lazy model: flag nothing</button>
+          <button class="btn ghost" id="ev-reset">Cut-off back to 0.5</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat" id="ev-acc-stat">Accuracy <b id="ev-acc">–</b></span>
+        <span class="stat" id="ev-prec-stat">Precision <b id="ev-prec">–</b></span>
+        <span class="stat" id="ev-rec-stat">Recall <b id="ev-rec">–</b></span>
+        <span class="stat">F1 <b id="ev-f1">–</b></span>
+        <span class="legend"><span><i style="background:var(--c2)"></i>fraud</span><span><i style="background:var(--c1)"></i>honest</span></span>
+      </div>
+      <p class="challenge" id="ch-ev"><span>Challenge: switch to <strong>Real life</strong> data. Find a cut-off that catches <strong>at least 8 of the 10 frauds</strong> (recall ≥ 80%) while <strong>at least half of the blocked transactions really are fraud</strong> (precision ≥ 50%). Then try the lazy model and look at its accuracy!</span></p>
+      <figcaption>Slide the cut-off left: recall goes up (fewer missed frauds) but precision drops (more false alarms). Slide it right: the opposite happens. Accuracy barely moves in "Real life", because 99% of transactions are honest no matter what.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Sort every prediction into four boxes.</strong> Caught fraud (<span class="term" data-def="True Positive: the model said 'fraud' and it really was fraud.">TP</span>), missed fraud (<span class="term" data-def="False Negative: the model said 'fine' but it was actually fraud. A miss.">FN</span>), false alarm (<span class="term" data-def="False Positive: the model said 'fraud' but it was honest. A false alarm.">FP</span>), and correctly ignored (<span class="term" data-def="True Negative: the model said 'fine' and it really was fine.">TN</span>). Together they make the <span class="term" data-def="A 2×2 table counting TP, FP, FN and TN, which shows exactly which mistakes a classifier makes.">confusion matrix</span>.</li>
+      <li><strong>Accuracy = all correct ÷ everything.</strong> It's simple, but it hides <em>which</em> mistakes happen. With 1% fraud, a model that never flags anything still scores 99%.</li>
+      <li><strong>Precision = caught ÷ everything flagged.</strong> "When the alarm rings, how often is it real?" Low <span class="term" data-def="TP ÷ (TP + FP): of everything the model flagged, the share that was really positive.">precision</span> means many honest customers get blocked.</li>
+      <li><strong>Recall = caught ÷ all real frauds.</strong> "Of all the thieves, how many did we stop?" Low <span class="term" data-def="TP ÷ (TP + FN): of all the real positives, the share the model found. Also called sensitivity or true positive rate.">recall</span> means fraud slips through. <span class="term" data-def="The harmonic mean of precision and recall: 2PR ÷ (P + R). High only when both are high.">F1</span> combines the two into one number that's only high when <em>both</em> are high.</li>
+      <li><strong>See every cut-off at once with ROC.</strong> For each possible cut-off, plot the share of frauds caught against the share of honest transactions falsely flagged. That curve is the <span class="term" data-def="Receiver Operating Characteristic curve: true positive rate vs false positive rate across all thresholds.">ROC curve</span>. The area under it (<span class="term" data-def="Area Under the ROC Curve: 1.0 = perfect ranking, 0.5 = coin flip. It's the chance a random fraud scores higher than a random honest transaction.">AUC</span>) measures how well the scores separate the two groups.</li>
+    </ol>
+
+    <figure class="viz" id="viz-roc">
+      <div class="viz-head"><h3>ROC curve: every cut-off in one picture</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="ev-roc" aria-label="ROC curve: share of frauds caught (true positive rate) against share of honest transactions falsely flagged (false positive rate). The current cut-off is a dot on the curve."></canvas>
+        <span class="viz-hint">Drag along the curve to pick a cut-off</span>
+      </div>
+      <div class="readout">
+        <span class="stat">Frauds caught (TPR) <b id="ev-tpr">–</b></span>
+        <span class="stat">Honest flagged (FPR) <b id="ev-fpr">–</b></span>
+        <span class="stat">AUC <b id="ev-auc">–</b></span>
+        <span class="stat">Cut-off <b id="ev-tcur">–</b></span>
+      </div>
+      <p class="challenge" id="ch-roc"><span>Challenge: drag to a point that catches <strong>at least 90%</strong> of frauds while flagging <strong>at most 10%</strong> of honest transactions.</span></p>
+      <figcaption>The dashed diagonal is a coin-flip model (AUC 0.5). The closer the curve hugs the top-left corner, the better the scores separate fraud from honest. AUC doesn't depend on the cut-off, but the dot you choose does.</figcaption>
+    </figure>
+
+    <div class="example">
+      <h3>✍️ Worked example: the 99% trap</h3>
+      <p>1,000 transactions, 10 of them fraud. <strong>Model A</strong> flags 20 transactions, and 8 of those are real fraud. <strong>Model B</strong> (lazy) flags nothing.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Model A</th><th>Model B (lazy)</th></tr></thead>
+        <tbody>
+          <tr><td>TP / FP / FN / TN</td><td>8 / 12 / 2 / 978</td><td>0 / 0 / 10 / 990</td></tr>
+          <tr><td>Accuracy</td><td>(8 + 978) ÷ 1000 = <strong>98.6%</strong></td><td>990 ÷ 1000 = <strong>99.0%</strong> 🤨</td></tr>
+          <tr><td>Precision</td><td>8 ÷ 20 = <strong>40%</strong></td><td>0 ÷ 0 = undefined</td></tr>
+          <tr><td>Recall</td><td>8 ÷ 10 = <strong>80%</strong></td><td>0 ÷ 10 = <strong>0%</strong></td></tr>
+          <tr><td>F1</td><td>2 × 0.4 × 0.8 ÷ (0.4 + 0.8) ≈ <strong>0.53</strong></td><td><strong>0</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>The lazy model has <em>higher accuracy</em> and catches <em>zero</em> thieves. On imbalanced data, always look at precision and recall (or the confusion matrix), never accuracy alone.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"Precision and recall are the same thing." They answer different questions. Precision: "Of the ones I flagged, how many were right?" Recall: "Of the ones I <em>should</em> have flagged, how many did I get?" A cancer screening test wants very high recall (don't miss anyone), then follow-up tests fix the precision. A spam filter wants high precision (don't bin your job offer).</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The formulas</h3>
+      <div class="formula">Accuracy = <sup>TP + TN</sup>⁄<sub>TP + TN + FP + FN</sub> &nbsp; Precision = <sup>TP</sup>⁄<sub>TP + FP</sub> &nbsp; Recall = TPR = <sup>TP</sup>⁄<sub>TP + FN</sub></div>
+      <div class="formula">F1 = 2 · <sup>Precision · Recall</sup>⁄<sub>Precision + Recall</sub> &nbsp;&nbsp; FPR = <sup>FP</sup>⁄<sub>FP + TN</sub></div>
+      <p>The ROC curve plots (FPR, TPR) as the cut-off sweeps from 1 down to 0. AUC equals the probability that a randomly chosen fraud gets a higher score than a randomly chosen honest transaction. On heavily imbalanced data, the <em>precision–recall curve</em> is often more telling than ROC, because FPR stays tiny even when false alarms outnumber the real catches. To pick a cut-off, put a cost on each kind of mistake (for example, a missed fraud costs ৳20,000 and a false block costs ৳200 of support time plus an annoyed customer) and choose the threshold with the lowest expected cost. Always measure on a held-out test set, as in lesson 2.</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Banks tune fraud cut-offs daily. During Eid, when spending jumps, they may adjust the threshold so honest shoppers aren't blocked. Covid tests were reported with sensitivity (recall) and specificity (1 − FPR). Flood early-warning systems prefer high recall: a false alarm is annoying, but a missed flood is a disaster.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>from sklearn.metrics import (confusion_matrix, accuracy_score, precision_score,
+                             recall_score, f1_score, roc_curve, roc_auc_score)
+
+# y_true: 1 = fraud, 0 = honest   scores: model's suspicion between 0 and 1
+threshold = 0.6
+y_pred = (scores >= threshold).astype(int)
+
+tn, fp, fn, tp = confusion_matrix(y_true, y_pred).ravel()
+print(tp, fp, fn, tn)
+print(accuracy_score(y_true, y_pred), precision_score(y_true, y_pred),
+      recall_score(y_true, y_pred), f1_score(y_true, y_pred))
+
+fpr, tpr, thresholds = roc_curve(y_true, scores)
+print("AUC:", roc_auc_score(y_true, scores))
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>A model flags 50 transactions. 40 are really fraud. There were 80 frauds in total. What is the precision?</p>
+        <div class="opts">
+          <button class="opt">40 ÷ 80 = 50%</button>
+          <button class="opt">50 ÷ 80 ≈ 63%</button>
+          <button class="opt">40 ÷ 50 = 80%</button>
+        </div>
+        <p class="explain">Precision = caught ÷ flagged = 40 ÷ 50 = 80%. (40 ÷ 80 = 50% is the <em>recall</em>.)</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>You lower the cut-off from 0.7 to 0.3. What usually happens?</p>
+        <div class="opts">
+          <button class="opt">Recall goes up, precision goes down.</button>
+          <button class="opt">Precision goes up, recall goes down.</button>
+          <button class="opt">Both go up.</button>
+        </div>
+        <p class="explain">A lower cut-off flags more transactions. You catch more frauds (recall ↑) but also block more honest ones (precision ↓).</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Only 1 in 100 emails is a phishing attack. A model scores 99% accuracy. What should you check next?</p>
+        <div class="opts">
+          <button class="opt">Nothing. 99% is excellent.</button>
+          <button class="opt">Its recall and precision. It might just be saying "safe" every time.</button>
+          <button class="opt">Whether the computer is fast enough.</button>
+        </div>
+        <p class="explain">With 1% positives, "always safe" gets 99% accuracy. Recall tells you whether it catches any phishing at all.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Model X has AUC 0.95 and Model Y has AUC 0.55. Which statement is right?</p>
+        <div class="opts">
+          <button class="opt">Y is better, because a lower number means fewer errors.</button>
+          <button class="opt">X separates fraud from honest far better. Y is barely better than a coin flip.</button>
+          <button class="opt">They're the same, because AUC ignores the scores.</button>
+        </div>
+        <p class="explain">AUC is the chance that a random fraud is scored above a random honest transaction. 0.5 is pure guessing, so 0.95 is strong.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>The <strong>confusion matrix</strong> (TP, FP, FN, TN) shows <em>which</em> mistakes happen.</li>
+        <li><strong>Precision</strong>: are the alarms real? <strong>Recall</strong>: did we catch them all? <strong>F1</strong> balances both.</li>
+        <li>On imbalanced data, <strong>accuracy can lie</strong>: 99% while catching nothing.</li>
+        <li>The <strong>cut-off</strong> trades recall against precision. ROC/AUC show it for every cut-off at once.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

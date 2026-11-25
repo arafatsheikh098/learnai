@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>K-Means Clustering · Machine Learning · LearnAI</title>
+  <meta name="description" content="Find groups without labels: step through k-means on a Chattogram shop's customers, watch centroids move, try a bad start, and choose k with the elbow plot.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/kmeans.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="kmeans">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>K-Means Clustering</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Drop k pins, let every point join its nearest pin, move each pin to the middle of its group, and repeat until nothing changes.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Run the two k-means steps (assign, update) by hand.</li>
+        <li>Explain why the starting positions matter.</li>
+        <li>Choose a sensible k using the elbow plot.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Rahim bhai runs a busy shop near GEC Circle. He has a year of sales records but <strong>no labels</strong>. Nobody wrote "this is a student" or "this is an Eid shopper". He wants to know what <em>kinds</em> of customers he has, so he can plan offers.</p>
+      <p>Imagine putting 4 flags on the floor and asking every customer to stand next to the nearest flag. Then move each flag to the middle of its crowd. People shuffle to whichever flag is now closest, the flags move again… and soon the groups settle. Learning with no labels like this is called <strong>unsupervised learning</strong>.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-km">
+      <div class="viz-head"><h3>Rahim bhai's customers</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="km-canvas" aria-label="Shop customers plotted by visits per month and average spend per visit. Coloured centroids move step by step, leaving trails, as k-means groups the customers."></canvas>
+        <span class="viz-hint">Drag a ✚ centroid to move it</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">k (number of groups) <output></output></span>
+          <input type="range" id="km-k" min="1" max="6" step="1" value="3"></label>
+        <div class="btn-row">
+          <button class="btn" id="km-step">Step: assign</button>
+          <button class="btn ghost" id="km-play">▶ Auto play</button>
+          <button class="btn ghost" id="km-new">New start</button>
+          <button class="btn ghost" id="km-bad">Bad start</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Round <b id="km-iter">0</b></span>
+        <span class="stat">Next step <b id="km-phase">assign</b></span>
+        <span class="stat" id="km-inertia-stat">Total spread (inertia) <b id="km-inertia">–</b></span>
+        <span class="stat" id="km-status-stat">Status <b id="km-status">not started</b></span>
+      </div>
+      <div class="viz-stage short">
+        <canvas id="km-elbow" aria-label="Elbow plot: the best total spread found for each k from 1 to 8. The curve bends sharply at the best k. Your current run is a hollow dot."></canvas>
+      </div>
+      <p class="challenge" id="ch-km"><span>Challenge: read the elbow plot to choose k, then run k-means until it <strong>settles at the best grouping</strong> for that k. Then press "Bad start" and see it get stuck somewhere worse.</span></p>
+      <figcaption>Each round has two steps. <strong>Assign</strong>: every customer takes the colour of the nearest centroid. <strong>Update</strong>: each centroid jumps to the average position of its customers, and its trail shows the path. In the elbow plot, the solid line is the best result for each k, and the hollow dot is your current run.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Pick k and drop k centroids.</strong> A <span class="term" data-def="The centre point of a cluster: the average position of all points assigned to it.">centroid</span> is a group's centre. We start them at random spots, often on random data points.</li>
+      <li><strong>Assign.</strong> Every point joins the closest centroid. Now we have k groups, called <span class="term" data-def="A group of points that are close to each other, found without any labels.">clusters</span>.</li>
+      <li><strong>Update.</strong> Move each centroid to the average (mean) of the points in its cluster. That's where the "means" in k-means comes from.</li>
+      <li><strong>Repeat until nothing changes.</strong> Alternate assign → update. When no point switches group, the algorithm has <span class="term" data-def="Settled: further steps no longer change anything.">converged</span>. The total squared distance from points to their centroid, the <span class="term" data-def="The sum of squared distances from each point to its cluster's centroid. Lower = tighter clusters.">inertia</span>, goes down (or stays the same) at every step.</li>
+      <li><strong>Choose k with the elbow.</strong> More clusters always lowers inertia. With k = number of customers, it's zero! So look for the "elbow", where adding another cluster stops helping much. Also try a few different starts and keep the best one, because a bad start can get stuck.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: two rounds by hand</h3>
+      <p>Five customers (visits, spend in ৳100s): <strong>A(1,1), B(1,2), C(5,7), D(6,8), E(5,8)</strong>. k = 2, with a bad start: c₁ on A (1,1), c₂ on B (1,2).</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Round</th><th>Assign</th><th>Update (new centroids)</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>A → c₁ (distance 0). B, C, D, E are all a bit closer to c₂. For example C: to c₁ √52 ≈ 7.21, to c₂ √41 ≈ 6.40.</td>
+            <td>c₁ = A = (1, 1)<br>c₂ = mean(B, C, D, E) = (17/4, 25/4) = <strong>(4.25, 6.25)</strong></td></tr>
+          <tr><td>2</td><td>B now goes to c₁ (distance 1, vs ≈ 5.35 to c₂). C, D, E stay with c₂.</td>
+            <td>c₁ = mean(A, B) = <strong>(1, 1.5)</strong><br>c₂ = mean(C, D, E) = (16/3, 23/3) ≈ <strong>(5.33, 7.67)</strong></td></tr>
+          <tr><td>3</td><td>Nobody switches.</td><td>Converged ✅</td></tr>
+        </tbody>
+      </table></div>
+      <p>Final inertia: A and B are each 0.5 from (1, 1.5), giving 0.25 + 0.25. C, D, E give 5/9 + 5/9 + 2/9 ≈ 1.33. Total ≈ <strong>1.83</strong>. Two clear groups: "rare, small spenders" and "frequent, big spenders".</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"K-means finds the true groups." It finds <em>a</em> grouping that's locally the tightest, for the k you chose. It can't tell you what the groups mean. Rahim bhai still has to look and say "ah, these are the students". It also assumes roundish, similar-sized blobs, so long thin or ring-shaped groups confuse it.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula">minimise &nbsp; <var>J</var> = Σ<sub><var>i</var></sub> ‖<var>x</var><sub><var>i</var></sub> − <var>μ</var><sub><var>c</var>(<var>i</var>)</sub>‖²</div>
+      <p>The assign step minimises <var>J</var> over assignments with the centroids fixed. The update step minimises it over centroids with the assignments fixed, and the mean is exactly the point that minimises a sum of squared distances. Each step can only lower <var>J</var>, and there are finitely many possible assignments, so k-means always converges. But it converges to a <em>local</em> minimum, which is what the "Bad start" button shows. Fixes: <strong>k-means++</strong> seeding (each new centroid is picked with probability ∝ squared distance to the nearest existing one, which is what "New start" uses) and several restarts (<code>n_init</code>). As in k-NN, features are scaled first. Here visits (0–30) and spend (৳0–3000) are both rescaled to 0–1, or spend would dominate. The <em>silhouette score</em> is another way to choose k.</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Telecom operators like Grameenphone and Robi group subscribers by usage to design data packs. Online shops segment customers for targeted offers. Image apps use k-means to reduce a photo to k colours. Health researchers cluster areas by disease patterns, such as dengue hotspots in the monsoon, to plan where to send help.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import MinMaxScaler
+
+X = np.array([[1, 1], [1, 2], [5, 7], [6, 8], [5, 8]])
+km = KMeans(n_clusters=2, init="k-means++", n_init=10, random_state=0).fit(X)
+print(km.labels_)            # e.g. [0 0 1 1 1]
+print(km.cluster_centers_)   # [[1. 1.5] [5.33 7.67]]
+print(km.inertia_)           # 1.8333...
+
+# elbow: inertia for k = 1..8 (on scaled features!)
+Xs = MinMaxScaler().fit_transform(customers)   # visits, spend → 0..1
+inertias = [KMeans(k, n_init=10, random_state=0).fit(Xs).inertia_ for k in range(1, 9)]
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>What makes k-means <em>unsupervised</em>?</p>
+        <div class="opts">
+          <button class="opt">It runs without a computer.</button>
+          <button class="opt">It uses no labels. It finds groups from the features alone.</button>
+          <button class="opt">It always picks k by itself.</button>
+        </div>
+        <p class="explain">There's no "right answer" column. The algorithm only sees positions and groups nearby points. (And no, you still have to choose k.)</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>A cluster has points (2, 4), (4, 4) and (6, 10). Where does the centroid move in the update step?</p>
+        <div class="opts">
+          <button class="opt">(4, 6)</button>
+          <button class="opt">(4, 4)</button>
+          <button class="opt">(6, 10)</button>
+          <button class="opt">(3, 7)</button>
+        </div>
+        <p class="explain">Average each coordinate: x = (2 + 4 + 6) ÷ 3 = 4, y = (4 + 4 + 10) ÷ 3 = 6.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>Inertia for k = 1…6 is 100, 40, 12, 10, 9, 8. Which k does the elbow suggest?</p>
+        <div class="opts">
+          <button class="opt">1</button>
+          <button class="opt">6, because it has the lowest inertia.</button>
+          <button class="opt">3</button>
+        </div>
+        <p class="explain">Big drops up to k = 3 (100 → 40 → 12), then only tiny gains (12 → 10 → 9 → 8). The bend, or "elbow", is at 3. The lowest inertia always comes from the biggest k, so that alone isn't a good guide.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>You run k-means twice on the same data with the same k and get different groups. Why?</p>
+        <div class="opts">
+          <button class="opt">The data changed.</button>
+          <button class="opt">Different random starting centroids can settle into different local answers.</button>
+          <button class="opt">K-means is broken.</button>
+        </div>
+        <p class="explain">K-means only promises a <em>local</em> best. That's why libraries run several starts and keep the one with the lowest inertia, and why smart seeding like k-means++ helps.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>K-means repeats two steps: <strong>assign</strong> to the nearest centroid, then <strong>update</strong> the centroid to the mean.</li>
+        <li>It's <strong>unsupervised</strong>: there are no labels, and you interpret the groups afterwards.</li>
+        <li>The start matters. Use k-means++ and several restarts.</li>
+        <li>Pick k at the <strong>elbow</strong>, where adding another cluster stops helping much.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
