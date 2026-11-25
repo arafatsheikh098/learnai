@@ -122,6 +122,7 @@
       paint();
     }
     function paint() {
+      if (raf) cancelAnimationFrame(raf);   // paintNow() after redraw() must not paint twice
       raf = 0;
       ctx.save();
       ctx.clearRect(0, 0, view.w, view.h);
