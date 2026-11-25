@@ -248,9 +248,10 @@ details.code pre { margin: 0 12px 12px; }
   width: max-content; max-width: min(280px, calc(100vw - 16px)); padding: 8px 12px;
   background: var(--ink); color: var(--bg); border-radius: var(--radius-sm);
   font-size: .82rem; font-weight: 400; line-height: 1.45; box-shadow: var(--shadow);
-  opacity: 0; pointer-events: none; transition: opacity .12s;
+  display: none; pointer-events: none;
 }
-.term:hover .tip-pop, .term:focus .tip-pop, .term.open .tip-pop { opacity: 1; }
+/* display:none (not opacity:0) so hidden popups never widen the page on phones */
+.term:hover .tip-pop, .term:focus .tip-pop, .term.open .tip-pop { display: block; }
 
 /* ---------- simple / detailed mode ---------- */
 .deep { display: none; }
@@ -322,7 +323,7 @@ a.card:hover { border-color: var(--accent); }
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  main.lesson { min-width: 0; }
+  main.lesson { min-width: 0; overflow-x: clip; }
   .menu-btn { display: inline-block; }
   .sidebar {
     position: fixed; inset: 56px auto 0 0; width: min(86vw, 320px); z-index: 25;
