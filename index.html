@@ -3,36 +3,115 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LearnAI · Visual Machine Learning & Deep Learning courses</title>
-  <meta name="description" content="Free, interactive, beginner-friendly courses on Machine Learning and Deep Learning. Simple words, real-life examples, and visuals you can play with.">
+  <title>LearnAI · Learn Machine Learning & Deep Learning by playing with it</title>
+  <meta name="description" content="Two free, interactive courses for beginners: Machine Learning and Deep Learning. Plain words, everyday examples, and 20 live visuals you can drag, click and train. No sign-up and no maths background needed.">
+  <meta name="theme-color" content="#0f8a7e">
+  <!-- social preview (Facebook, LinkedIn, X, WhatsApp) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="LearnAI: learn ML & Deep Learning by playing with it">
+  <meta property="og:description" content="20 interactive lessons, from your first line fit to how attention works. Free, no sign-up, works offline.">
+  <meta property="og:url" content="https://arafatsheikh098.github.io/learnai/">
+  <meta property="og:image" content="https://arafatsheikh098.github.io/learnai/assets/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/landing.css">
   <script src="ml/manifest.js"></script>
   <script src="dl/manifest.js"></script>
   <script src="assets/js/core.js"></script>
+  <script src="assets/js/landing.js" defer></script>
 </head>
 <body data-page="landing">
-  <section class="hero">
-    <p style="margin:0;color:var(--accent);font-weight:700">Free · Interactive · No maths background needed</p>
-    <h1>Learn AI by <em>playing</em> with it.</h1>
-    <p class="lead">There are two short courses. Each idea is explained in plain words, tied to an example from everyday life, and comes with a live visual: you move a slider or drag a point and watch the idea work.</p>
+
+  <!-- ===== hero ===== -->
+  <header class="hero-x">
+    <div>
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Free · no sign-up · works offline</p>
+      <h1>Learn AI by <span class="grad">playing</span> with it.</h1>
+      <p class="lead">Two short courses on <strong>Machine Learning</strong> and <strong>Deep Learning</strong>. They're written in plain words, built on everyday examples, and every idea comes with a live visual you can drag, click and train yourself.</p>
+      <div class="cta-row">
+        <a class="cta primary" href="ml/what-is-ml.html">Start lesson 1 →</a>
+        <a class="cta secondary" href="#playgrounds">See all 20 playgrounds</a>
+      </div>
+      <p class="cta-note">Already know the basics? <a href="dl/index.html">Jump to Deep Learning</a>.</p>
+    </div>
+
+    <figure class="live" style="margin:0">
+      <canvas id="live" aria-label="A small neural network training live. Dots are data, the coloured background is what the network currently believes. Click to add your own dots."></canvas>
+      <div class="live-bar">
+        <span>🧠 A real neural network, learning live</span>
+        <span>epoch <b id="live-epoch">0</b> · accuracy <b id="live-acc">–</b></span>
+      </div>
+      <div class="live-foot">
+        <span>pattern: <b id="live-pattern">◎ circle</b></span>
+        <span class="pick" role="group" aria-label="Colour of dots you add">click to add
+          <button type="button" data-cls="1" aria-pressed="true"><i style="background:var(--c1)"></i>blue</button>
+          <button type="button" data-cls="0" aria-pressed="false"><i style="background:var(--c2)"></i>orange</button>
+        </span>
+      </div>
+    </figure>
+  </header>
+
+  <!-- ===== stats ===== -->
+  <section class="stats" aria-label="What's inside">
+    <div><b>20</b><span>bite-size lessons</span></div>
+    <div><b>39</b><span>interactive visuals</span></div>
+    <div><b>73</b><span>quiz questions, each explained</span></div>
+    <div><b>126</b><span>glossary terms in plain words</span></div>
+    <div><b>0 ৳</b><span>free, forever, no account</span></div>
   </section>
 
-  <div class="cards" id="courses" aria-label="Courses"></div>
-
-  <section class="hero" style="padding-top:0">
-    <h2>How to use this site</h2>
-    <ol class="steps">
-      <li><strong>Start with Machine Learning.</strong> Deep Learning builds on it: neural networks are machine learning with many layers.</li>
-      <li><strong>Play before you read.</strong> Each lesson has a <em>"Play with it"</em> box. Change things and guess what will happen. The 🎯 challenge tells you what to aim for.</li>
-      <li><strong>Pick your depth.</strong> <kbd>🌱 Simple</kbd> mode (top right) keeps things gentle. Switch to <kbd>🔬 Detailed</kbd> mode to see the maths and extra notes.</li>
-      <li><strong>Hover the <span class="term" data-def="Like this! Hover or tap underlined words to see a one-line meaning.">dotted words</span></strong> for quick definitions. Each course also has a full glossary.</li>
-      <li><strong>Check yourself.</strong> Each lesson ends with a short quiz that explains every answer. Mark the lesson complete to track your progress. Progress is saved in this browser only.</li>
-      <li><strong>Want code?</strong> Open the <em>"For coders"</em> boxes for short Python examples using scikit-learn and PyTorch.</li>
-    </ol>
-    <p style="color:var(--muted);font-size:.9rem">Tip: use <kbd>←</kbd> <kbd>→</kbd> to move between lessons.</p>
+  <!-- ===== gallery ===== -->
+  <section class="section reveal" id="playgrounds">
+    <h2>Every lesson is a playground</h2>
+    <p class="sub">You won't find walls of formulas here. Each lesson is built around something you can poke at: fit a rickshaw-fare line, catch bKash fraud, draw a Bangla digit for a CNN, or watch attention link "he" back to "driver".</p>
+    <div class="tabs" role="tablist" aria-label="Filter lessons">
+      <button type="button" role="tab" data-filter="all" aria-selected="true">All 20</button>
+      <button type="button" role="tab" data-filter="ml" aria-selected="false">📈 <span class="long">Machine Learning</span><span class="short">ML</span></button>
+      <button type="button" role="tab" data-filter="dl" aria-selected="false">🧠 <span class="long">Deep Learning</span><span class="short">DL</span></button>
+    </div>
+    <div class="gallery" id="gallery"></div>
   </section>
 
-  <footer class="site-foot">LearnAI · built with plain HTML, CSS & JavaScript · works offline</footer>
+  <!-- ===== lesson flow ===== -->
+  <section class="section reveal">
+    <h2>How every lesson works</h2>
+    <p class="sub">Every lesson follows the same rhythm, so you always know where you are.</p>
+    <div class="flow">
+      <div><span class="ic">🧺</span><b>A story</b><span>An everyday example first: mangoes, tea stalls, cricket.</span></div>
+      <div><span class="ic">🕹️</span><b>Play</b><span>Drag, slide and train. Then solve the 🎯 challenge.</span></div>
+      <div><span class="ic">🪜</span><b>Steps</b><span>The idea, one small step at a time, in plain words.</span></div>
+      <div><span class="ic">✍️</span><b>Real numbers</b><span>A worked example you can check with a calculator.</span></div>
+      <div><span class="ic">&lt;/&gt;</span><b>Code</b><span>The same idea in scikit-learn or PyTorch, if you want it.</span></div>
+      <div><span class="ic">✅</span><b>Quiz</b><span>Quick questions, and every answer is explained.</span></div>
+    </div>
+  </section>
+
+  <!-- ===== courses ===== -->
+  <section class="section reveal">
+    <h2>Two courses, one path</h2>
+    <p class="sub">Start with Machine Learning. Deep Learning builds on it, because neural networks are just machine learning with many layers.</p>
+    <div class="cards" id="courses" aria-label="Courses"></div>
+  </section>
+
+  <!-- ===== tips ===== -->
+  <section class="section reveal">
+    <div class="tips">
+      <div><b>🌱 Simple ⇄ 🔬 Detailed</b>Use the switch at the top right of any lesson. Simple mode hides the maths. Detailed mode shows the formulas and the deeper notes.</div>
+      <div><b>Hover the <span class="term" data-def="Like this! Hover or tap underlined words to see a one-line meaning.">dotted words</span></b>Hover or tap a dotted word to get a one-line definition. Each course also has a searchable A–Z glossary.</div>
+      <div><b>Your progress is saved</b>Mark a lesson complete and it gets a ✓. Progress is saved in this browser only. Use <kbd>←</kbd> <kbd>→</kbd> to move between lessons.</div>
+    </div>
+  </section>
+
+  <!-- ===== closing band ===== -->
+  <section class="band reveal">
+    <h2>Your first model is 8 minutes away.</h2>
+    <p>Lesson 1 teaches a computer to tell a ripe mango from a raw one, just from examples you give it.</p>
+    <a class="cta" href="ml/what-is-ml.html">🥭 Start with the mango sorter →</a>
+  </section>
+
+  <footer class="site-foot">LearnAI · plain HTML, CSS & JavaScript · no trackers · works offline · <a href="https://github.com/arafatsheikh098/learnai">source on GitHub</a></footer>
 </body>
 </html>
