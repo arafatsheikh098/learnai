@@ -27,6 +27,12 @@ Plain HTML, CSS and JavaScript. No frameworks, no build step, no CDNs. It works 
 
 Each course also has a searchable **glossary**.
 
+## Landing page
+
+- **A real neural network trains live in the hero.** It's a 2-16-16-1 tanh MLP written from scratch in JS. It learns circle → XOR → spiral → moons, and visitors can click to add their own points.
+- **A gallery of all 20 lesson playgrounds.** Thumbnails come in light and dark versions, and it can be filtered by course.
+- **A social preview card** (`assets/img/og.png`), so shared links look good on Facebook, LinkedIn and WhatsApp.
+
 ## Learning helpers
 
 - **🌱 Simple / 🔬 Detailed toggle**: Simple mode keeps the maths hidden. Detailed mode shows the formulas and the deeper notes.
