@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glossary · Machine Learning · LearnAI</title>
+  <meta name="description" content="A plain-words A–Z glossary of 64 machine learning terms, from accuracy to unsupervised learning, each linked to the lesson that teaches it.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+</head>
+<body data-course="ml" data-page="glossary">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <h1>Machine Learning glossary</h1>
+    <p class="tldr"><strong>A–Z in plain words</strong>64 terms from the course. Each one links to the lesson where you can see it in action. Start typing to filter.</p>
+    <div class="glossary">
+      <input class="glossary-search" id="glossary-search" type="search" placeholder="Search terms, e.g. “recall” or “slope”…" aria-label="Search the glossary" autocomplete="off">
+      <p style="font-size:.9rem;color:var(--muted);margin:-6px 0 8px">Jump to: <a href="#letter-A">A</a> · <a href="#letter-B">B</a> · <a href="#letter-C">C</a> · <a href="#letter-D">D</a> · <a href="#letter-E">E</a> · <a href="#letter-F">F</a> · <a href="#letter-G">G</a> · <a href="#letter-H">H</a> · <a href="#letter-I">I</a> · <a href="#letter-K">K</a> · <a href="#letter-L">L</a> · <a href="#letter-M">M</a> · <a href="#letter-N">N</a> · <a href="#letter-O">O</a> · <a href="#letter-P">P</a> · <a href="#letter-R">R</a> · <a href="#letter-S">S</a> · <a href="#letter-T">T</a> · <a href="#letter-U">U</a> · <a href="#letter-V">V</a></p>
+      <p class="empty hidden" id="glossary-empty" role="status">No terms match that search. Try a shorter word.</p>
+      <h2 class="letter" id="letter-A">A</h2>
+      <dl>
+        <dt>Accuracy</dt>
+        <dd>The share of all predictions that were correct. Easy to read, but it can mislead badly when one class is rare. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>AUC (area under the ROC curve)</dt>
+        <dd>One number for how well a model&#x27;s scores separate two classes. 1.0 is perfect and 0.5 is a coin flip. It&#x27;s the chance a random positive scores above a random negative. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-B">B</h2>
+      <dl>
+        <dt>Bias (in models)</dt>
+        <dd>Error that comes from a model being too simple or making wrong assumptions, like fitting a straight line to a curve. High bias leads to underfitting. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+        <dt>Bias–variance trade-off</dt>
+        <dd>Making a model more flexible lowers bias but raises variance (sensitivity to the exact training data). The best model balances the two. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-C">C</h2>
+      <dl>
+        <dt>Centroid</dt>
+        <dd>The centre of a cluster: the average position of all points in it. <a href="kmeans.html">→ Lesson 9: K-Means Clustering</a></dd>
+        <dt>Classification</dt>
+        <dd>Predicting a category, such as ripe/not ripe, spam/not spam, or which club a family supports. <a href="data-features-labels.html">→ Lesson 2: Data, Features &amp; Labels</a></dd>
+        <dt>Cluster</dt>
+        <dd>A group of points that are close to each other, found without using any labels. <a href="kmeans.html">→ Lesson 9: K-Means Clustering</a></dd>
+        <dt>Confusion matrix</dt>
+        <dd>A 2×2 table counting true positives, false positives, false negatives and true negatives. It shows exactly which mistakes a classifier makes. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>Converged</dt>
+        <dd>An algorithm has converged when more steps no longer change anything, like k-means when no point switches group. <a href="kmeans.html">→ Lesson 9: K-Means Clustering</a></dd>
+        <dt>Cross-validation</dt>
+        <dd>Splitting the data into several parts, then training on all but one part and testing on the one left out, taking turns. It gives a fairer score than a single split. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+        <dt>Cut-off (threshold)</dt>
+        <dd>The score above which a model says “yes”. Moving it trades recall against precision. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-D">D</h2>
+      <dl>
+        <dt>Decision boundary</dt>
+        <dd>The line (or surface) where a classifier switches from one answer to the other. For logistic regression it&#x27;s where the probability is 50%. <a href="logistic-regression.html">→ Lesson 5: Logistic Regression</a></dd>
+        <dt>Decision tree</dt>
+        <dd>A model that predicts by asking a chain of yes/no questions about the features, ending in a leaf with the answer. <a href="decision-trees.html">→ Lesson 7: Decision Trees</a></dd>
+        <dt>Diverge</dt>
+        <dd>When training gets worse and worse instead of settling. This often happens because the learning rate is too big. <a href="gradient-descent.html">→ Lesson 4: Gradient Descent</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-E">E</h2>
+      <dl>
+        <dt>Elbow method</dt>
+        <dd>A way to choose k for k-means: plot inertia against k and pick the point where the curve bends and extra clusters stop helping much. <a href="kmeans.html">→ Lesson 9: K-Means Clustering</a></dd>
+        <dt>Error (residual)</dt>
+        <dd>The gap between the real value and the model&#x27;s prediction for one example. <a href="linear-regression.html">→ Lesson 3: Linear Regression</a></dd>
+        <dt>Euclidean distance</dt>
+        <dd>Ordinary straight-line distance: √(Δx² + Δy² + …). <a href="knn.html">→ Lesson 6: K-Nearest Neighbours</a></dd>
+        <dt>Example (sample, row)</dt>
+        <dd>One recorded case in your data, like one flat, one mango or one transaction. <a href="data-features-labels.html">→ Lesson 2: Data, Features &amp; Labels</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-F">F</h2>
+      <dl>
+        <dt>F1 score</dt>
+        <dd>A single number that combines precision and recall (their harmonic mean). It&#x27;s high only when both are high. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>False negative (FN)</dt>
+        <dd>The model said “no” but the answer was really “yes”. A miss, like a fraud that slipped through. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>False positive (FP)</dt>
+        <dd>The model said “yes” but the answer was really “no”. A false alarm, like an honest payment that got blocked. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>Feature</dt>
+        <dd>A measurable clue used as input to a model, like size, distance or hours studied. Usually one column of a table. <a href="data-features-labels.html">→ Lesson 2: Data, Features &amp; Labels</a></dd>
+        <dt>Feature scaling</dt>
+        <dd>Rescaling features to similar ranges so that no single feature dominates distance calculations. <a href="knn.html">→ Lesson 6: K-Nearest Neighbours</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-G">G</h2>
+      <dl>
+        <dt>Gini impurity</dt>
+        <dd>How mixed a group is. It&#x27;s 0 when everyone has the same label and 0.5 for a perfect 50-50 mix of two classes. Decision trees split to lower it. <a href="decision-trees.html">→ Lesson 7: Decision Trees</a></dd>
+        <dt>Gradient</dt>
+        <dd>The slope of the error with respect to each model setting. It points uphill, so we step the opposite way. <a href="gradient-descent.html">→ Lesson 4: Gradient Descent</a></dd>
+        <dt>Gradient descent</dt>
+        <dd>Training by repeatedly nudging the settings a small step downhill on the error, like walking down a hill in fog. <a href="gradient-descent.html">→ Lesson 4: Gradient Descent</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-H">H</h2>
+      <dl>
+        <dt>Hyperparameter</dt>
+        <dd>A setting you choose before training rather than one learned from data, like k in k-NN, max depth, or the learning rate. <a href="knn.html">→ Lesson 6: K-Nearest Neighbours</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-I">I</h2>
+      <dl>
+        <dt>Inertia</dt>
+        <dd>In k-means, the total squared distance from each point to its cluster&#x27;s centroid. Lower means tighter clusters. <a href="kmeans.html">→ Lesson 9: K-Means Clustering</a></dd>
+        <dt>Intercept</dt>
+        <dd>Where a line crosses zero input: the starting amount, like a rickshaw&#x27;s base fare. <a href="linear-regression.html">→ Lesson 3: Linear Regression</a></dd>
+        <dt>Iteration</dt>
+        <dd>One round of an algorithm&#x27;s update loop, such as one gradient-descent step or one assign + update in k-means. <a href="gradient-descent.html">→ Lesson 4: Gradient Descent</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-K">K</h2>
+      <dl>
+        <dt>k-means</dt>
+        <dd>An unsupervised algorithm that groups data into k clusters by repeating two steps: assign points to the nearest centroid, then move each centroid to its group&#x27;s average. <a href="kmeans.html">→ Lesson 9: K-Means Clustering</a></dd>
+        <dt>k-nearest neighbours (k-NN)</dt>
+        <dd>Predicts by finding the k most similar known examples and letting them vote (or averaging them). <a href="knn.html">→ Lesson 6: K-Nearest Neighbours</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-L">L</h2>
+      <dl>
+        <dt>Label (target)</dt>
+        <dd>The answer we want the model to predict for each example, like rent, or ripe/not ripe. <a href="data-features-labels.html">→ Lesson 2: Data, Features &amp; Labels</a></dd>
+        <dt>Lazy learner</dt>
+        <dd>A method that does almost no work in training (it just stores the data) and does the real work when predicting. k-NN is one. <a href="knn.html">→ Lesson 6: K-Nearest Neighbours</a></dd>
+        <dt>Leaf</dt>
+        <dd>An end point of a decision tree. It predicts the majority answer of the training examples that reached it. <a href="decision-trees.html">→ Lesson 7: Decision Trees</a></dd>
+        <dt>Learning rate</dt>
+        <dd>How big each gradient-descent step is. Too small is slow. Too big overshoots or blows up. <a href="gradient-descent.html">→ Lesson 4: Gradient Descent</a></dd>
+        <dt>Least squares</dt>
+        <dd>Choosing the line (or model) that makes the sum of squared errors as small as possible. <a href="linear-regression.html">→ Lesson 3: Linear Regression</a></dd>
+        <dt>Linear regression</dt>
+        <dd>Predicting a number with a straight line: prediction = slope × input + intercept. <a href="linear-regression.html">→ Lesson 3: Linear Regression</a></dd>
+        <dt>Log-loss (cross-entropy)</dt>
+        <dd>The error used for probabilities. It&#x27;s small when the model is confident and right, and very large when it&#x27;s confident and wrong. <a href="logistic-regression.html">→ Lesson 5: Logistic Regression</a></dd>
+        <dt>Logistic regression</dt>
+        <dd>A classifier that turns a straight-line score into a probability with the sigmoid curve. <a href="logistic-regression.html">→ Lesson 5: Logistic Regression</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-M">M</h2>
+      <dl>
+        <dt>Machine learning</dt>
+        <dd>Getting computers to learn rules from examples, instead of a person writing the rules by hand. <a href="what-is-ml.html">→ Lesson 1: What is ML?</a></dd>
+        <dt>Max depth</dt>
+        <dd>The longest chain of questions a decision tree may ask. Limiting it helps prevent overfitting. <a href="decision-trees.html">→ Lesson 7: Decision Trees</a></dd>
+        <dt>Mean squared error (MSE)</dt>
+        <dd>The average of the squared errors. It&#x27;s the standard score for regression: smaller is better, and 0 is perfect. <a href="linear-regression.html">→ Lesson 3: Linear Regression</a></dd>
+        <dt>Model</dt>
+        <dd>The rule a computer has learned from data, which it then uses to make predictions on new cases. <a href="what-is-ml.html">→ Lesson 1: What is ML?</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-N">N</h2>
+      <dl>
+        <dt>Noise</dt>
+        <dd>Random ups and downs in data that aren&#x27;t part of the real pattern. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-O">O</h2>
+      <dl>
+        <dt>Overfitting</dt>
+        <dd>When a model memorises its training data, noise included. It looks great in training and does badly on new data. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-P">P</h2>
+      <dl>
+        <dt>Precision</dt>
+        <dd>Of everything the model flagged, the share that was really positive. In other words: are the alarms real? <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>Prediction</dt>
+        <dd>The model&#x27;s answer for a case, especially a new one it hasn&#x27;t seen before. <a href="what-is-ml.html">→ Lesson 1: What is ML?</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-R">R</h2>
+      <dl>
+        <dt>Recall (sensitivity, TPR)</dt>
+        <dd>Of all the real positives, the share the model found. In other words: did we catch them all? <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>Regression</dt>
+        <dd>Predicting a number, like rent, fare or tomorrow&#x27;s rainfall. <a href="data-features-labels.html">→ Lesson 2: Data, Features &amp; Labels</a></dd>
+        <dt>Regularisation</dt>
+        <dd>A penalty for complexity that nudges a model towards simpler, smoother answers, which reduces overfitting. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+        <dt>ROC curve</dt>
+        <dd>A plot of true positive rate against false positive rate for every possible cut-off. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+        <dt>Root (of a tree)</dt>
+        <dd>The top node of a decision tree. It holds all the training examples before any question is asked. <a href="decision-trees.html">→ Lesson 7: Decision Trees</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-S">S</h2>
+      <dl>
+        <dt>Sigmoid</dt>
+        <dd>The S-shaped function 1 ÷ (1 + e^(−z)). It squashes any number into a value between 0 and 1. <a href="logistic-regression.html">→ Lesson 5: Logistic Regression</a></dd>
+        <dt>Slope</dt>
+        <dd>How steep a line is: how much the prediction changes for each 1 unit of input. <a href="linear-regression.html">→ Lesson 3: Linear Regression</a></dd>
+        <dt>Split</dt>
+        <dd>A yes/no question at a node of a decision tree, like “Rain more than 80 mm?” <a href="decision-trees.html">→ Lesson 7: Decision Trees</a></dd>
+        <dt>Supervised learning</dt>
+        <dd>Learning from examples that come with the right answers (labels). Regression and classification are both supervised. <a href="what-is-ml.html">→ Lesson 1: What is ML?</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-T">T</h2>
+      <dl>
+        <dt>Test set</dt>
+        <dd>Data hidden during training and used only at the end to check how well the model works on new cases. <a href="data-features-labels.html">→ Lesson 2: Data, Features &amp; Labels</a></dd>
+        <dt>Training</dt>
+        <dd>The process where the model looks at examples and adjusts itself to fit them. <a href="what-is-ml.html">→ Lesson 1: What is ML?</a></dd>
+        <dt>Training set</dt>
+        <dd>The rows the model is allowed to learn from. <a href="data-features-labels.html">→ Lesson 2: Data, Features &amp; Labels</a></dd>
+        <dt>True positive (TP)</dt>
+        <dd>The model said “yes” and the answer really was “yes”. <a href="evaluating-models.html">→ Lesson 10: Evaluating Models</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-U">U</h2>
+      <dl>
+        <dt>Underfitting</dt>
+        <dd>When a model is too simple to capture the real pattern, so it&#x27;s poor on both training and test data. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+        <dt>Unsupervised learning</dt>
+        <dd>Finding structure, such as groups, in data that has no labels. k-means is one example. <a href="kmeans.html">→ Lesson 9: K-Means Clustering</a></dd>
+      </dl>
+      <h2 class="letter" id="letter-V">V</h2>
+      <dl>
+        <dt>Variance (in models)</dt>
+        <dd>How much a model would change if it were trained on a slightly different sample. High variance leads to overfitting. <a href="overfitting.html">→ Lesson 8: Overfitting &amp; Underfitting</a></dd>
+      </dl>
+    </div>
+  </main>
+</div>
+<script>
+  /* Live filter: hide terms (and empty letter headings) that don't match the search. */
+  (function () {
+    "use strict";
+    var box = document.getElementById("glossary-search");
+    var empty = document.getElementById("glossary-empty");
+    if (!box) return;
+    // true when some word in text begins with q ("rec" finds Recall, not "correct")
+    function starts(text, q) {
+      return (" " + text.toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, " ")).indexOf(" " + q) !== -1;
+    }
+    function filter() {
+      var q = box.value.trim().toLowerCase().replace(/[^a-z0-9\u00C0-\u024F ]+/g, " ").trim(), shown = 0;
+      document.querySelectorAll(".glossary dl").forEach(function (dl) {
+        var any = false;
+        dl.querySelectorAll("dt").forEach(function (dt) {
+          var dd = dt.nextElementSibling;
+          var hit = !q || starts(dt.textContent, q) || (q.length >= 4 && dd && starts(dd.textContent, q));
+          dt.classList.toggle("hidden", !hit);
+          if (dd) dd.classList.toggle("hidden", !hit);
+          if (hit) { any = true; shown++; }
+        });
+        dl.classList.toggle("hidden", !any);
+        var head = dl.previousElementSibling;
+        if (head && head.classList.contains("letter")) head.classList.toggle("hidden", !any);
+      });
+      if (empty) empty.classList.toggle("hidden", shown > 0);
+    }
+    box.addEventListener("input", filter);
+    filter();
+  })();
+</script>
+</body>
+</html>
