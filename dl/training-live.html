@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Train a Network Live · Deep Learning · LearnAI</title>
+  <meta name="description" content="Train a real neural network in your browser. Pick a dataset (circle, XOR, spiral, blobs), change layers, neurons, learning rate and activation, and watch the decision boundary and loss curve live.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/training-live.js" defer></script>
+  <style>
+    /* page-local layout for the flagship visual */
+    .tl-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+    .tl-grid > .tl-side { border-left: 1px solid var(--line); display: grid; grid-template-rows: auto auto; }
+    .tl-side .viz-stage + .viz-stage { border-top: 1px solid var(--line); }
+    #tl-heat { height: 400px; }
+    #tl-net { height: 230px; }
+    #tl-loss { height: 190px; }
+    .tl-data { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tl-data .btn { padding: 5px 12px; }
+    @media (max-width: 760px) {
+      .tl-grid { grid-template-columns: 1fr; }
+      .tl-grid > .tl-side { border-left: 0; border-top: 1px solid var(--line); }
+      #tl-heat { height: min(92vw, 380px); }
+      #tl-net { height: 190px; }
+      #tl-loss { height: 170px; }
+    }
+  </style>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="training-live">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Train a Network Live</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Put everything together: a real neural network starts with random weights and, epoch by epoch, learns to colour the map so that blue dots sit in blue land and orange dots in orange land.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Watch forward pass, loss, backprop and updates happen thousands of times a second.</li>
+        <li>See how depth, width, learning rate and activation change what a network can learn.</li>
+        <li>Read a loss curve and spot when training is working, stuck or unstable.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Imagine a new rickshaw puller learning which lanes of Chattogram flood in the monsoon. On day one he guesses randomly. Each trip he gets wet or stays dry, and he adjusts his mental map a little. After a few weeks his map has curvy "danger zones" that match reality surprisingly well.</p>
+      <p>The network below does the same with dots on a map. Every <strong>epoch</strong> it looks at all the dots once and nudges its weights. The coloured background is its current "mental map".</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-tl">
+      <div class="viz-head"><h3>A real network, training in your browser</h3><span class="badge">Live</span></div>
+      <div class="tl-grid">
+        <div class="viz-stage">
+          <canvas id="tl-heat" aria-label="Decision map: the background colour shows what the network predicts at every point (blue or orange); dots are the training data. It updates live as the network trains."></canvas>
+          <span class="viz-hint">Background = network's guess · dots = data</span>
+        </div>
+        <div class="tl-side">
+          <div class="viz-stage">
+            <canvas id="tl-net" aria-label="Diagram of the network's layers. Line colour shows weight sign (blue positive, orange negative) and thickness shows size."></canvas>
+            <span class="viz-hint">The network (line = weight)</span>
+          </div>
+          <div class="viz-stage">
+            <canvas id="tl-loss" aria-label="Loss curves over epochs: training loss and test loss."></canvas>
+            <span class="viz-hint">Loss over time</span>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="btn-row">
+          <button class="btn" id="tl-play">▶ Play</button>
+          <button class="btn ghost" id="tl-step">Step 1 epoch</button>
+          <button class="btn ghost" id="tl-reset">↺ New random weights</button>
+        </div>
+        <div class="control" style="min-width:240px"><span class="row">Dataset</span>
+          <div class="tl-data" id="tl-data" role="group" aria-label="Choose dataset">
+            <button class="btn" data-set="circle" aria-pressed="true">◎ Circle</button>
+            <button class="btn ghost" data-set="xor">✕ XOR</button>
+            <button class="btn ghost" data-set="spiral">🌀 Spiral</button>
+            <button class="btn ghost" data-set="blobs">⚫ Two blobs</button>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Hidden layers <output></output></span>
+          <input type="range" id="tl-layers" min="1" max="4" step="1" value="1"></label>
+        <label class="control"><span class="row">Neurons per layer <output></output></span>
+          <input type="range" id="tl-neurons" min="1" max="8" step="1" value="4"></label>
+        <label class="control"><span class="row">Learning rate <output id="tl-lr-out" data-manual>0.1</output></span>
+          <input type="range" id="tl-lr" min="0" max="6" step="1" value="3" aria-label="Learning rate"></label>
+        <label class="control"><span class="row">Noise <output data-suffix="%"></output></span>
+          <input type="range" id="tl-noise" min="0" max="50" step="5" value="10"></label>
+        <label class="control"><span class="row">Activation</span>
+          <select id="tl-act" aria-label="Hidden layer activation">
+            <option value="tanh">tanh</option>
+            <option value="relu">ReLU</option>
+          </select></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Epoch <b id="tl-epoch">0</b></span>
+        <span class="stat">Train loss <b id="tl-trloss">–</b></span>
+        <span class="stat">Test loss <b id="tl-teloss">–</b></span>
+        <span class="stat">Train accuracy <b id="tl-tracc">–</b></span>
+        <span class="stat" id="tl-acc-stat">Test accuracy <b id="tl-acc">–</b></span>
+        <span class="stat">Weights <b id="tl-params">–</b></span>
+      </div>
+      <p class="challenge" id="ch-tl"><span>Challenge: the spiral is the hard one. Train the <strong>🌀 Spiral</strong> to at least <strong>90% test accuracy</strong>. (Hint: one small layer can't do it. Give it more layers and neurons, then be patient.)</span></p>
+      <figcaption>Filled dots are training data and hollow rings are test data that the network never trains on. Test accuracy tells you whether it has really learned the pattern or only memorised the training dots.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Random start.</strong> Every weight starts as a small random number, so the first map is a meaningless smudge. Press "New random weights" and watch the smudge change.</li>
+      <li><strong>One epoch.</strong> An <span class="term" data-def="One full pass over all the training examples. Training usually runs for many epochs.">epoch</span> means the network sees every training dot once. It goes through them in small groups called <span class="term" data-def="A small group of examples (here 10) processed together before one weight update. Smaller batches give noisier but more frequent updates.">mini-batches</span>. For each batch it does a forward pass, measures the loss, backpropagates and updates the weights.</li>
+      <li><strong>Watch the loss fall.</strong> The loss curve should go down. Falling fast and then flattening is healthy. Bouncing wildly means the learning rate is too high. Barely moving means it's too low, or the network is too small.</li>
+      <li><strong>Check on unseen data.</strong> We keep some <span class="term" data-def="Examples held back from training and used only to check how well the model works on data it has never seen.">test data</span> aside. If train loss keeps dropping but test loss rises, the network is memorising rather than learning. That's <span class="term" data-def="When a model fits the training data too closely, including its noise, and does worse on new data.">overfitting</span> (lesson 10).</li>
+      <li><strong>Capacity.</strong> More neurons and layers let the network draw more complicated shapes. The circle needs only a few neurons. The spiral needs many, stacked in layers that build curves on top of curves.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: counting weights</h3>
+      <p>The "Weights" readout counts every number the network can tune. With 2 inputs, one hidden layer of 4 neurons and 1 output:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Connection</th><th>Weights</th><th>Biases</th><th>Total</th></tr></thead>
+        <tbody>
+          <tr><td>inputs (2) → hidden (4)</td><td>2 × 4 = 8</td><td>4</td><td>12</td></tr>
+          <tr><td>hidden (4) → output (1)</td><td>4 × 1 = 4</td><td>1</td><td>5</td></tr>
+          <tr><td><strong>Whole network</strong></td><td></td><td></td><td><strong>17</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>Now try 3 hidden layers of 8: 2×8+8 = 24, then 8×8+8 = 72 twice, then 8+1 = 9, for a total of <strong>177</strong>. With 200 training dots and 10 per batch, one epoch is 20 weight updates. So 500 epochs means 10,000 updates of all 177 numbers. That takes your browser a few seconds.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"High training accuracy means the model is great."</strong> Turn the noise up to 50%, pick 4 layers of 8 neurons and train XOR for a long time. The map grows little islands around individual noisy dots. Training accuracy creeps up, but test accuracy stops improving or even falls, because those islands are noise, not pattern. Always judge on data the model hasn't seen.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>What's running under the hood</h3>
+      <p>This page runs a from-scratch multi-layer perceptron in plain JavaScript, with no libraries:</p>
+      <ul>
+        <li><strong>Init:</strong> weights ~ 𝒩(0, 1/<var>n</var><sub>in</sub>) for tanh (Xavier-style) and 𝒩(0, 2/<var>n</var><sub>in</sub>) for ReLU (He init), so signals neither explode nor vanish at the start.</li>
+        <li><strong>Forward:</strong> <var>a</var><sup>(<var>l</var>)</sup> = <var>g</var>(<var>W</var><sup>(<var>l</var>)</sup><var>a</var><sup>(<var>l</var>−1)</sup> + <var>b</var><sup>(<var>l</var>)</sup>), with a sigmoid on the last layer.</li>
+        <li><strong>Loss:</strong> binary cross-entropy, averaged over the batch.</li>
+        <li><strong>Backward:</strong> δ<sup>(<var>L</var>)</sup> = <var>p</var> − <var>y</var> and δ<sup>(<var>l</var>)</sup> = (<var>W</var><sup>(<var>l</var>+1)</sup>)ᵀδ<sup>(<var>l</var>+1)</sup> ⊙ <var>g</var>′(<var>z</var><sup>(<var>l</var>)</sup>). Then ∂<var>L</var>/∂<var>W</var><sup>(<var>l</var>)</sup> = δ<sup>(<var>l</var>)</sup>(<var>a</var><sup>(<var>l</var>−1)</sup>)ᵀ.</li>
+        <li><strong>Update:</strong> plain mini-batch SGD with batch size 10, several epochs per animation frame.</li>
+        <li><strong>The map:</strong> the network is evaluated on a 50 × 50 grid (2,500 forward passes). The tiny grid is drawn to an offscreen canvas and scaled up with smoothing. That's how it stays fast.</li>
+      </ul>
+      <p>Inputs are just the raw (x, y) coordinates in [−1, 1]. Because there are no hand-made features like x² or sin(x), the hidden layers must invent those curves themselves. That's the whole point of deep learning.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Telling apart regions on a map is a real job. Flood-risk maps of Chattogram, crop-type maps from satellite images and "is this bKash transaction normal?" checks all learn boundaries in some feature space, just with many more dimensions than 2.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch, torch.nn as nn
+
+def make_net(layers=3, neurons=8, act=nn.Tanh):
+    mods, n_in = [], 2
+    for _ in range(layers):
+        mods += [nn.Linear(n_in, neurons), act()]
+        n_in = neurons
+    mods += [nn.Linear(n_in, 1)]              # sigmoid lives inside the loss
+    return nn.Sequential(*mods)
+
+net = make_net()
+opt = torch.optim.SGD(net.parameters(), lr=0.1)
+loss_fn = nn.BCEWithLogitsLoss()
+loader = torch.utils.data.DataLoader(train_ds, batch_size=10, shuffle=True)
+
+for epoch in range(500):
+    for xb, yb in loader:
+        loss = loss_fn(net(xb), yb)
+        opt.zero_grad(); loss.backward(); opt.step()
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>The loss curve jumps up and down wildly and never settles. What's the most likely fix?</p>
+        <div class="opts">
+          <button class="opt">Raise the learning rate.</button>
+          <button class="opt">Lower the learning rate.</button>
+          <button class="opt">Use fewer epochs.</button>
+        </div>
+        <p class="explain">Wild bouncing means each step overshoots. Smaller steps (a lower learning rate) let it settle into the valley.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>A network with 1 hidden layer of 2 neurons can't learn the spiral. Why?</p>
+        <div class="opts">
+          <button class="opt">It needs a bigger learning rate.</button>
+          <button class="opt">Spirals can never be learned by neural networks.</button>
+          <button class="opt">It doesn't have enough capacity to draw such a twisty boundary.</button>
+        </div>
+        <p class="explain">Two tanh neurons can only make a couple of soft bends. A spiral needs many bends built on top of each other, which means more neurons and more layers.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Training accuracy is 100% but test accuracy is only 70%. What is happening?</p>
+        <div class="opts">
+          <button class="opt">Overfitting: it memorised the training dots, noise included.</button>
+          <button class="opt">Underfitting: the network is too small.</button>
+          <button class="opt">The learning rate is too low.</button>
+        </div>
+        <p class="explain">Big gap, train good and test bad: that's overfitting. Underfitting would show bad scores on <em>both</em>.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>Training = <strong>forward → loss → backprop → update</strong>, repeated over many epochs.</li>
+        <li>More layers and neurons give more <strong>capacity</strong> to draw complicated shapes.</li>
+        <li>Watch the loss curve, and judge the model on <strong>test data</strong>, not training data.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
