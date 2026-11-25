@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loss &amp; Backpropagation · Deep Learning · LearnAI</title>
+  <meta name="description" content="How a neural network learns: measure the mistake with a loss, pass the blame backwards with backpropagation, and nudge every weight with gradient descent. Animated and checkable by hand.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/backpropagation.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="backpropagation">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Loss &amp; Backpropagation</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>The network measures how wrong it was (the loss), passes the blame backwards to every weight according to how much that weight contributed, then nudges each weight a little in the direction that reduces the blame.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain what a loss is and why we want it small.</li>
+        <li>Describe how blame (the gradient) flows backwards through the layers.</li>
+        <li>Do one learning step by hand and watch the loss go down.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Your group of four hands in a project and gets <strong>6 out of 10</strong>. The teacher's feedback says "the conclusion was weak". Who should change what?</p>
+      <p>The person who wrote the conclusion gets most of the feedback. The person who gave them the data gets some too, because the conclusion was built on it. The person who only made the cover page gets almost none. Feedback flows <em>backwards</em> from the grade to each member, <em>in proportion to how much they contributed to the mistake</em>.</p>
+      <p>That is backpropagation. The grade is the loss, the members are weights, and the feedback each one gets is its gradient.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-bp">
+      <div class="viz-head"><h3>Forward, blame backwards, update, repeat</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="bp-canvas" aria-label="The same 2-3-1 cricket network. After a forward pass, amber blame pulses travel backwards from the output to every connection, and each connection shows its gradient number."></canvas>
+        <span class="viz-hint">Tap a hidden neuron to see its numbers</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Training shot</span>
+          <select id="bp-shot" aria-label="Which training shot to learn from">
+            <option value="0">Shot A: speed 0.8, angle 0.4 → was a SIX (target 1)</option>
+            <option value="1">Shot B: speed 0.3, angle 0.9 → caught (target 0)</option>
+            <option value="2">Shot C: speed 0.2, angle 0.1 → dot ball (target 0)</option>
+          </select></label>
+        <label class="control"><span class="row">Learning rate (step size) <output data-digits="2"></output></span>
+          <input type="range" id="bp-lr" min="0.05" max="2" step="0.05" value="0.5" data-digits="2"></label>
+        <div class="btn-row">
+          <button class="btn" id="bp-fwd">1 · Forward</button>
+          <button class="btn" id="bp-back">2 · Blame backwards</button>
+          <button class="btn" id="bp-upd">3 · Update weights</button>
+          <button class="btn ghost" id="bp-train">Train on all 3 shots ×20</button>
+          <button class="btn ghost" id="bp-reset">Reset</button>
+        </div>
+      </div>
+      <div class="split">
+        <div class="viz-stage short">
+          <canvas id="bp-loss" aria-label="Loss curve: average loss over the three training shots after each update step."></canvas>
+          <span class="viz-hint">Average loss over all 3 shots</span>
+        </div>
+        <div style="padding:12px 16px;font-size:.88rem" id="bp-explain" aria-live="polite">
+          Start with <b>1 · Forward</b>.
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Prediction <b id="bp-pred">–</b></span>
+        <span class="stat">Target <b id="bp-target">–</b></span>
+        <span class="stat" id="bp-loss-stat">Loss (this shot) <b id="bp-lossv">–</b></span>
+        <span class="stat" id="bp-avg-stat">Average loss (all 3) <b id="bp-avg">–</b></span>
+        <span class="stat">Updates <b id="bp-steps">0</b></span>
+      </div>
+      <p class="challenge" id="ch-bp"><span>Challenge: get the <strong>average loss over all 3 shots below 0.05</strong>. You can do it by hand (Forward → Blame → Update on each shot in turn) or use the "Train" button. Then press Reset, set the learning rate to 2.0 and train again. The loss jumps <em>up</em> and gets stuck, because steps that big knock some ReLU neurons "dead".</span></p>
+      <figcaption>Amber numbers on the lines are gradients: how much the loss would change if that weight grew a little. A negative gradient means "make this weight bigger". The update moves each weight against its gradient.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Forward pass.</strong> Run the shot through the network to get a prediction, like 0.78 ("78% chance of a boundary").</li>
+      <li><strong>Measure the mistake.</strong> Compare it with the truth. Shot A really was a six (target = 1), so 0.78 is close but not perfect. A <span class="term" data-def="One number that says how wrong the prediction was. 0 means perfect; bigger means worse. Training tries to make it small.">loss</span> turns "how wrong" into one number. We use <span class="term" data-def="The standard loss for yes/no predictions: −log(chance you gave to the right answer). Confident and right gives a loss near 0; confident and wrong gives a huge loss.">cross-entropy</span>, which punishes confident wrong answers hard.</li>
+      <li><strong>Blame the output first.</strong> The output neuron's blame is simply <em>prediction − target</em>: 0.78 − 1 = −0.22. The minus sign means "you should have said more".</li>
+      <li><strong>Pass the blame backwards.</strong> Each hidden neuron gets blame equal to the output's blame × the weight connecting them. Big weight, big share of the blame. A neuron that was silent (ReLU gave 0) gets <em>no</em> blame, because it didn't take part. This backward flow is <span class="term" data-def="Short for 'backward propagation of errors'. It uses the chain rule to work out every weight's gradient, starting from the loss and moving back layer by layer.">backpropagation</span>.</li>
+      <li><strong>Blame each weight.</strong> A weight's <span class="term" data-def="How much the loss would change if you increased this weight by a tiny bit. Its sign tells you which way to move; its size tells you how much this weight matters right now.">gradient</span> = blame of the neuron it feeds into × the value that flowed through it.</li>
+      <li><strong>Nudge.</strong> Move every weight a small step against its gradient: new weight = old weight − <span class="term" data-def="How big a step to take on each update. Too small and learning is slow; too big and it overshoots and bounces around.">learning rate</span> × gradient. This is <span class="term" data-def="Repeatedly nudging every weight against its gradient so the loss goes downhill. 'Stochastic' (SGD) means using one example or a small batch at a time.">gradient descent</span>. Then repeat with the next example, again and again.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: one full learning step on Shot A</h3>
+      <p>From the forward pass lesson: h = (1.30, 0.40, 0), output sum = 1.25, prediction p = 0.777, target y = 1.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>What</th><th>Working</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Loss</td><td>−ln(0.777)</td><td>0.252</td></tr>
+          <tr><td>Output blame</td><td>p − y = 0.777 − 1</td><td>−0.223</td></tr>
+          <tr><td>Gradient of h1→out weight (1.5)</td><td>−0.223 × h1 = −0.223 × 1.30</td><td>−0.290</td></tr>
+          <tr><td>Gradient of h2→out weight (2.0)</td><td>−0.223 × 0.40</td><td>−0.089</td></tr>
+          <tr><td>Gradient of h3→out weight (−2.5)</td><td>−0.223 × 0 (h3 was silent)</td><td>0</td></tr>
+          <tr><td>Blame reaching h1</td><td>−0.223 × 1.5</td><td>−0.334</td></tr>
+          <tr><td>Gradient of speed→h1 weight (2.0)</td><td>−0.334 × speed 0.8</td><td>−0.267</td></tr>
+          <tr><td>Update h1→out weight (learning rate 0.5)</td><td>1.5 − 0.5 × (−0.290)</td><td>1.645</td></tr>
+          <tr><td>Update speed→h1 weight</td><td>2.0 − 0.5 × (−0.267)</td><td>2.134</td></tr>
+        </tbody>
+      </table></div>
+      <p>After updating all 13 numbers this way, a new forward pass on Shot A gives p = 0.947 and the loss drops from <strong>0.252 to 0.054</strong>. One step, and the network is already much more confident about the six. Press 1 → 2 → 3 → 1 in the visual and you'll see exactly these numbers.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"A bigger learning rate means faster learning."</strong> Only up to a point. If the steps are too big, the network overshoots the good weights and the loss bounces up and down or even explodes. Try learning rate 2.0 in the visual. Choosing the step size well is so important that the next-but-one lesson is all about it.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The chain rule, with the real numbers</h3>
+      <p>Notation: <var>z</var>ⱼ = hidden sums, <var>h</var>ⱼ = ReLU(<var>z</var>ⱼ), <var>z</var><sub>o</sub> = Σ <var>v</var>ⱼ<var>h</var>ⱼ + <var>c</var>, <var>p</var> = σ(<var>z</var><sub>o</sub>), loss <var>L</var> = −[<var>y</var> ln <var>p</var> + (1−<var>y</var>) ln(1−<var>p</var>)].</p>
+      <p><strong>Output blame.</strong> ∂<var>L</var>/∂<var>p</var> = −<var>y</var>/<var>p</var> + (1−<var>y</var>)/(1−<var>p</var>), and ∂<var>p</var>/∂<var>z</var><sub>o</sub> = <var>p</var>(1−<var>p</var>). Multiply them and almost everything cancels:</p>
+      <div class="formula">∂<var>L</var>/∂<var>z</var><sub>o</sub> = <var>p</var> − <var>y</var> = 0.7773 − 1 = −0.2227</div>
+      <p><strong>Output weights.</strong> ∂<var>z</var><sub>o</sub>/∂<var>v</var>ⱼ = <var>h</var>ⱼ, so ∂<var>L</var>/∂<var>v</var>₁ = −0.2227 × 1.3 = −0.2895, ∂<var>L</var>/∂<var>v</var>₂ = −0.2227 × 0.4 = −0.0891, ∂<var>L</var>/∂<var>v</var>₃ = 0, ∂<var>L</var>/∂<var>c</var> = −0.2227.</p>
+      <p><strong>Into the hidden layer.</strong> ∂<var>L</var>/∂<var>h</var>ⱼ = (<var>p</var> − <var>y</var>)·<var>v</var>ⱼ gives −0.3341, −0.4454 and +0.5568. Then multiply by ReLU′(<var>z</var>ⱼ), which is 1 if <var>z</var>ⱼ &gt; 0 and 0 otherwise. <var>z</var>₃ = −0.8, so h3's blame becomes 0.</p>
+      <div class="formula">∂<var>L</var>/∂<var>w</var>ⱼᵢ = (<var>p</var> − <var>y</var>) · <var>v</var>ⱼ · ReLU′(<var>z</var>ⱼ) · <var>x</var>ᵢ</div>
+      <p>So ∂<var>L</var>/∂<var>w</var>₁,speed = −0.3341 × 0.8 = −0.2672, ∂<var>L</var>/∂<var>w</var>₁,angle = −0.3341 × 0.4 = −0.1336, ∂<var>L</var>/∂<var>w</var>₂,speed = −0.4454 × 0.8 = −0.3563, ∂<var>L</var>/∂<var>w</var>₂,angle = −0.1782. Hidden bias gradients equal the blames: −0.3341, −0.4454, 0.</p>
+      <p><strong>Update</strong> with η = 0.5: θ ← θ − η·∂<var>L</var>/∂θ. New output weights (1.6448, 2.0445, −2.5), bias −1.3886; new h1 weights (2.1336, 0.5668), bias −0.3330; new h2 weights (1.1782, 1.5891), bias −0.7773; h3 unchanged. A fresh forward pass then gives <var>p</var> = 0.9469 and <var>L</var> = 0.0545.</p>
+      <p>Backprop is just the chain rule applied layer by layer, reusing each layer's blame for the layer before. That reuse is why one backward pass costs about the same as one forward pass, even with billions of weights.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Every neural network you've heard of was trained with backprop and gradient descent, including face unlock, Google Translate's Bangla ↔ English and ChatGPT. Training a large model means repeating these three steps trillions of times on huge piles of examples.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+net = nn.Sequential(nn.Linear(2, 3), nn.ReLU(), nn.Linear(3, 1))
+with torch.no_grad():
+    net[0].weight[:] = torch.tensor([[2.0, 0.5], [1.0, 1.5], [-0.5, 2.0]])
+    net[0].bias[:]   = torch.tensor([-0.5, -1.0, -1.2])
+    net[2].weight[:] = torch.tensor([[1.5, 2.0, -2.5]])
+    net[2].bias[:]   = torch.tensor([-1.5])
+
+x = torch.tensor([[0.8, 0.4]]); y = torch.tensor([[1.0]])
+loss_fn = nn.BCEWithLogitsLoss()           # sigmoid + cross-entropy in one
+opt = torch.optim.SGD(net.parameters(), lr=0.5)
+
+loss = loss_fn(net(x), y)                  # 1. forward + loss  -&gt; 0.2519
+opt.zero_grad()
+loss.backward()                            # 2. backprop: fills .grad
+print(net[2].weight.grad)                  # tensor([[-0.2895, -0.0891, 0.0000]])
+opt.step()                                 # 3. update
+print(loss_fn(net(x), y))                  # tensor(0.0545)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>A hidden ReLU neuron output 0 for this example. How much blame do its incoming weights get?</p>
+        <div class="opts">
+          <button class="opt">The most, because it failed to fire.</button>
+          <button class="opt">The same as every other weight.</button>
+          <button class="opt">None for this example, because a silent ReLU passes no signal back.</button>
+        </div>
+        <p class="explain">A ReLU stuck at 0 has slope 0, so blame can't flow through it. It didn't contribute to this answer, so it doesn't get changed by it. Like the cover-page designer in the group project.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>A weight's gradient is −0.4 and the learning rate is 0.5. What happens to the weight?</p>
+        <div class="opts">
+          <button class="opt">It goes up by 0.2.</button>
+          <button class="opt">It goes down by 0.2.</button>
+          <button class="opt">It goes down by 0.4.</button>
+          <button class="opt">It stays the same.</button>
+        </div>
+        <p class="explain">new = old − 0.5 × (−0.4) = old + 0.2. A negative gradient means "increasing this weight lowers the loss", so we increase it.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>The network predicts 0.9 for a shot that was actually caught (target 0). What is the output blame (p − y)?</p>
+        <div class="opts">
+          <button class="opt">−0.9</button>
+          <button class="opt">0.9</button>
+          <button class="opt">0.1</button>
+        </div>
+        <p class="explain">p − y = 0.9 − 0 = 0.9. It's positive and large, which means "you said too much, push the output down hard".</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Why is it called <em>back</em>propagation?</p>
+        <div class="opts">
+          <button class="opt">Because it runs the network backwards to make predictions.</button>
+          <button class="opt">Because the blame starts at the loss and is passed from the last layer back towards the first.</button>
+          <button class="opt">Because it undoes the previous update.</button>
+        </div>
+        <p class="explain">Predictions always go forwards. Blame goes backwards: each layer's gradient is built from the layer after it.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Loss</strong> = one number for "how wrong". Training = making it small.</li>
+        <li><strong>Backprop</strong> passes blame backwards. Each weight's share depends on how much it contributed.</li>
+        <li><strong>Gradient descent</strong>: weight ← weight − learning rate × gradient. Repeat many times.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

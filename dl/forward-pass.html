@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Forward Pass · Deep Learning · LearnAI</title>
+  <meta name="description" content="Watch numbers flow through a small 2-3-1 neural network, layer by layer, as it predicts whether a cricket shot will reach the boundary.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/forward-pass.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="forward-pass">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>The Forward Pass</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A forward pass is the network "thinking": numbers enter on the left, every layer of neurons does multiply-add-bend, and a prediction pops out on the right.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Describe what input, hidden and output layers do.</li>
+        <li>Follow a forward pass layer by layer and compute it by hand.</li>
+        <li>Explain why hidden neurons end up as little "feature detectors".</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>A batter hits the ball. Will it cross the rope for a boundary? An experienced commentator doesn't think "speed times 2 plus angle times 0.5". They notice a few <em>patterns</em>: <em>"that was hit hard"</em>, <em>"that's lofted and powerful"</em>, <em>"uh-oh, that's skied, it'll be caught"</em>. Then they combine those patterns into one call: "That's going for SIX!"</p>
+      <p>A neural network works the same way. The <strong>hidden layer</strong> is the set of patterns it notices. The <strong>output</strong> is the final call.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-fp">
+      <div class="viz-head"><h3>A 2 → 3 → 1 network predicting a boundary</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="fp-canvas" aria-label="A neural network with 2 input neurons (bat speed and loft angle), 3 hidden neurons and 1 output neuron. Animated dots carry numbers along the connections from left to right."></canvas>
+        <span class="viz-hint">Tap a neuron to see its sum</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">🏏 Bat speed (0–1) <output data-digits="2"></output></span>
+          <input type="range" id="fp-speed" min="0" max="1" step="0.05" value="0.8" data-digits="2"></label>
+        <label class="control"><span class="row">📐 Loft angle (0–1) <output data-digits="2"></output></span>
+          <input type="range" id="fp-angle" min="0" max="1" step="0.05" value="0.4" data-digits="2"></label>
+        <div class="btn-row">
+          <button class="btn" id="fp-run">▶ Run forward</button>
+          <button class="btn ghost" id="fp-step">Step one layer</button>
+          <button class="btn ghost" id="fp-reset">Reset</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Layer reached <b id="fp-stage">inputs</b></span>
+        <span class="stat">Hidden (h1, h2, h3) <b id="fp-hidden">?</b></span>
+        <span class="stat" id="fp-out-stat">Chance of boundary <b id="fp-out">?</b></span>
+      </div>
+      <div class="readout" style="font-family:var(--mono);font-size:.8rem" id="fp-calc" aria-live="polite">Press "Run forward" or "Step one layer".</div>
+      <p class="challenge" id="ch-fp"><span>Challenge: find a shot where the <strong>"skied it"</strong> neuron (h3) lights up, yet the network <em>still</em> predicts a boundary (above 50%). Run the forward pass to check.</span></p>
+      <figcaption>Speed 1 means a huge hit and angle 1 means sky-high. Blue lines are positive weights ("this pattern pushes towards boundary"). Orange lines are negative weights. Dots carry each input × weight along its line, and bigger dots carry bigger numbers. A neuron glows when its output is above 0.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Input layer.</strong> The two numbers we know: bat speed and loft angle, each scaled to 0–1. The <span class="term" data-def="The first layer of a network. It just holds the raw numbers you feed in; it does no maths.">input layer</span> does no maths. It just hands the numbers forward.</li>
+      <li><strong>Hidden layer.</strong> Each of the 3 hidden neurons computes its own weighted sum of <em>both</em> inputs plus its bias, then applies ReLU (negative → 0). It's called a <span class="term" data-def="A layer between the input and the output. You never see its values directly in the data; the network invents them as useful in-between patterns.">hidden layer</span> because nobody tells it what to compute. In a trained network, each one ends up detecting a pattern.</li>
+      <li><strong>Output layer.</strong> One neuron takes the three hidden values, does weighted sum + bias, and applies a sigmoid. That squashes the result into 0–1, which we read as "chance of a boundary".</li>
+      <li><strong>Left to right, never back.</strong> Each layer only needs the layer before it. That's why it's called a <span class="term" data-def="Running a network from inputs to output: each layer computes from the previous one. This is how a network makes a prediction.">forward pass</span>. Every single prediction a neural network makes, from cricket shots to ChatGPT replies, is a forward pass.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p>Shot: speed = <strong>0.8</strong>, angle = <strong>0.4</strong>. These are the weights inside the network above (they were hand-picked so each hidden neuron means something):</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Neuron</th><th>Meaning</th><th>Sum (weights × inputs + bias)</th><th>After activation</th></tr></thead>
+        <tbody>
+          <tr><td>h1</td><td>hit hard</td><td>2.0×0.8 + 0.5×0.4 − 0.5 = <b>1.30</b></td><td>ReLU → 1.30</td></tr>
+          <tr><td>h2</td><td>lofted &amp; hard</td><td>1.0×0.8 + 1.5×0.4 − 1.0 = <b>0.40</b></td><td>ReLU → 0.40</td></tr>
+          <tr><td>h3</td><td>skied (too high)</td><td>−0.5×0.8 + 2.0×0.4 − 1.2 = <b>−0.80</b></td><td>ReLU → 0 (silent)</td></tr>
+          <tr><td>out</td><td>boundary?</td><td>1.5×1.30 + 2.0×0.40 − 2.5×0 − 1.5 = <b>1.25</b></td><td>sigmoid → <b>0.777</b> (78%)</td></tr>
+        </tbody>
+      </table></div>
+      <p>The network says there's a 78% chance this one reaches the rope. Notice that h3 said 0, so its big negative weight (−2.5) had no effect. Try a shot of speed 0.3 and angle 0.9 in the visual: h3 fires and the chance drops to 38%. That one's probably caught!</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"The network learns while it makes a prediction."</strong> No. A forward pass only <em>uses</em> the weights; it doesn't change them. Learning is a separate step that goes backwards (next lesson). When you use a chatbot, it's running forward passes with frozen weights.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p>Write the inputs as a column vector <var>x</var> (2×1), the hidden weights as a matrix <var>W</var>₁ (3×2), biases <var>b</var>₁ (3×1), and so on. A whole layer is then one matrix multiply:</p>
+      <div class="formula"><var>h</var> = ReLU(<span class="hl1"><var>W</var>₁</span><var>x</var> + <span class="hl5"><var>b</var>₁</span>) &nbsp;&nbsp; <var>ŷ</var> = σ(<span class="hl1"><var>w</var>₂</span>·<var>h</var> + <span class="hl5"><var>b</var>₂</span>)</div>
+      <div class="formula"><var>W</var>₁ = [[2.0, 0.5], [1.0, 1.5], [−0.5, 2.0]] &nbsp; <var>b</var>₁ = [−0.5, −1.0, −1.2] &nbsp; <var>w</var>₂ = [1.5, 2.0, −2.5] &nbsp; <var>b</var>₂ = −1.5</div>
+      <p>Counting parameters: the hidden layer has 3×2 weights + 3 biases = 9, and the output has 3 + 1 = 4, so 13 numbers in total. GPT-style models have billions, but each layer is still "matrix multiply, add bias, apply activation".</p>
+      <p>In practice we push a whole <em>batch</em> of examples through at once: <var>X</var> becomes a matrix with one row per example, and the matrix multiply handles them all in parallel. That's exactly what GPUs are good at.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Cricket analytics companies estimate "expected runs" or "catch probability" from ball-tracking data: speed, launch angle, direction and fielder positions. Under the hood, many such models are networks doing forward passes exactly like this one, just with more inputs and more layers.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+net = nn.Sequential(
+    nn.Linear(2, 3), nn.ReLU(),      # hidden layer: 3 neurons
+    nn.Linear(3, 1), nn.Sigmoid(),   # output: chance of boundary
+)
+with torch.no_grad():                # load the hand-picked weights
+    net[0].weight[:] = torch.tensor([[2.0, 0.5], [1.0, 1.5], [-0.5, 2.0]])
+    net[0].bias[:]   = torch.tensor([-0.5, -1.0, -1.2])
+    net[2].weight[:] = torch.tensor([[1.5, 2.0, -2.5]])
+    net[2].bias[:]   = torch.tensor([-1.5])
+
+shot = torch.tensor([0.8, 0.4])      # speed, angle
+print(net(shot))                     # tensor([0.7773])
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>In a forward pass, what does each hidden neuron need?</p>
+        <div class="opts">
+          <button class="opt">The final prediction.</button>
+          <button class="opt">The outputs of the layer before it, plus its own weights and bias.</button>
+          <button class="opt">The values of the other hidden neurons in the same layer.</button>
+        </div>
+        <p class="explain">Each neuron only looks at the previous layer. Neurons in the same layer don't talk to each other, so a whole layer can be computed at once.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>A hidden neuron's sum is −0.8 and it uses ReLU. What does it pass on?</p>
+        <div class="opts">
+          <button class="opt">−0.8</button>
+          <button class="opt">0.8</button>
+          <button class="opt">0.31</button>
+          <button class="opt">0</button>
+        </div>
+        <p class="explain">ReLU turns any negative sum into 0. The neuron is "silent" for this input, which is exactly what happened to h3 in the worked example. (0.31 is roughly sigmoid(−0.8).)</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Why use a sigmoid at the output here?</p>
+        <div class="opts">
+          <button class="opt">It squashes any number into 0–1, so we can read it as a probability.</button>
+          <button class="opt">It makes the network learn faster than ReLU everywhere.</button>
+          <button class="opt">It's required for every layer.</button>
+        </div>
+        <p class="explain">We want a "chance of boundary" between 0 and 1. Sigmoid gives exactly that. The hidden layers use ReLU instead.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>A forward pass goes <strong>input → hidden → output</strong>. Each layer does multiply, add, bend.</li>
+        <li>Hidden neurons become <strong>pattern detectors</strong> ("hit hard", "skied"). The output combines those patterns.</li>
+        <li>Predicting is just a forward pass. It uses the weights but doesn't change them.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
