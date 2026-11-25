@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dropout, BatchNorm &amp; Friends · Deep Learning · LearnAI</title>
+  <meta name="description" content="Stop a neural network from memorising: see dropout switch neurons off, compare train and validation loss with dropout, weight decay and early stopping, and watch batch normalisation tidy up activations.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/regularization.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="regularization">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Dropout, BatchNorm &amp; Friends</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Big networks can memorise their training data instead of learning the real pattern, and tricks like dropout, weight decay and early stopping keep them honest, while batch normalisation keeps the numbers inside them tidy so training goes smoothly.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Spot overfitting by comparing training and validation loss.</li>
+        <li>Explain dropout, weight decay and early stopping in plain words.</li>
+        <li>Say what batch normalisation does to a layer's activations.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>A cricket team that always relies on its star batter has a problem. When the star gets out early, everyone else panics, because they never learned to carry an innings. A smart coach sometimes makes the team <strong>practise without the star</strong>. Now every player has to be useful on their own, and the team is stronger in real matches.</p>
+      <p><strong>Dropout</strong> does exactly this to a neural network. During training it randomly benches some neurons on each step, so no neuron can lean on one "star" partner. Every neuron has to learn something useful by itself.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-drop">
+      <div class="viz-head"><h3>Dropout: random neurons sit out each step</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="drop-canvas" aria-label="A network with 4 inputs, two hidden layers of 6 neurons and 2 outputs. On each training step some hidden neurons are crossed out (dropped) and their connections disappear. One hidden neuron is marked as the star."></canvas>
+        <span class="viz-hint">⭐ = the "star" neuron</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Dropout rate <output data-digits="2"></output></span>
+          <input type="range" id="drop-p" min="0" max="0.8" step="0.05" value="0.3" data-digits="2"></label>
+        <div class="btn-row">
+          <button class="btn" id="drop-step">Next training step</button>
+          <button class="btn ghost" id="drop-auto">▶ Auto</button>
+          <button class="btn ghost" id="drop-test">Test time (no dropout)</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Steps <b id="drop-steps">0</b></span>
+        <span class="stat">Neurons working <b id="drop-on">–</b></span>
+        <span class="stat">Survivors scaled by <b id="drop-scale">–</b></span>
+        <span class="stat">⭐ sat out <b id="drop-star">–</b></span>
+      </div>
+      <p class="challenge" id="ch-drop"><span>Challenge: set the dropout rate to <strong>0.50</strong> and run at least <strong>10 training steps</strong>. How often did the ⭐ star sit out? (It should be roughly half the time. Randomness evens out.)</span></p>
+      <figcaption>Each step a fresh random set of hidden neurons is switched off, so the network the data sees is slightly different every time. At test time everyone plays. The "scaled by" number keeps the total signal the same size during training.</figcaption>
+    </figure>
+
+    <h3>Overfitting, and three ways to fight it</h3>
+    <p>Watch two curves: the loss on <strong>training</strong> data (what the network practises on) and on <strong>validation</strong> data (questions it has never seen). When the training loss keeps dropping but the validation loss turns back <em>up</em>, the network has started to memorise.</p>
+    <figure class="viz" id="viz-curves">
+      <div class="viz-head"><h3>Train vs validation loss (simulated run)</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="curve-canvas" aria-label="Line chart of training loss and validation loss over 100 epochs. Without regularisation the validation loss rises after about 20 epochs while training loss keeps falling."></canvas>
+        <span class="viz-hint">Simulated curves, shaped like real runs</span>
+      </div>
+      <div class="controls">
+        <div class="btn-row"><button class="btn" id="curve-run">▶ Train 100 epochs</button></div>
+        <label class="control" style="flex-direction:row;align-items:center;gap:8px;min-width:0;flex:0 0 auto"><input type="checkbox" id="opt-drop"> Dropout (0.3)</label>
+        <label class="control" style="flex-direction:row;align-items:center;gap:8px;min-width:0;flex:0 0 auto"><input type="checkbox" id="opt-wd"> Weight decay</label>
+        <label class="control" style="flex-direction:row;align-items:center;gap:8px;min-width:0;flex:0 0 auto"><input type="checkbox" id="opt-es"> Early stopping</label>
+      </div>
+      <div class="readout">
+        <span class="stat">Epochs run <b id="cv-ep">–</b></span>
+        <span class="stat">Final train loss <b id="cv-tr">–</b></span>
+        <span class="stat" id="cv-va-stat">Validation loss you keep <b id="cv-va">–</b></span>
+        <span class="stat">Gap <b id="cv-gap">–</b></span>
+      </div>
+      <p class="challenge" id="ch-curves"><span>Challenge: end up with a <strong>validation loss below 0.30</strong>. Try each switch on its own first. One trick alone isn't quite enough!</span></p>
+      <figcaption>The shaded gap between the curves is the "memorisation gap". Early stopping halts training once validation loss stops improving and keeps the best weights (the dashed line).</figcaption>
+    </figure>
+
+    <h3>Batch normalisation: tidy numbers</h3>
+    <figure class="viz" id="viz-bn">
+      <div class="viz-head"><h3>A layer's activations before and after BatchNorm</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage short">
+        <canvas id="bn-canvas" aria-label="Two overlapping histograms of 400 activation values: before batch normalisation (wide and shifted) and after (centred and scaled by gamma and beta)."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Drift: average activation <output data-digits="1"></output></span>
+          <input type="range" id="bn-mu" min="-4" max="6" step="0.5" value="4" data-digits="1"></label>
+        <label class="control"><span class="row">Drift: spread <output data-digits="1"></output></span>
+          <input type="range" id="bn-sd" min="0.5" max="3" step="0.25" value="2.5" data-digits="2"></label>
+        <label class="control"><span class="row">γ (gamma, new spread) <output data-digits="2"></output></span>
+          <input type="range" id="bn-g" min="0.25" max="2" step="0.25" value="1" data-digits="2"></label>
+        <label class="control"><span class="row">β (beta, new centre) <output data-digits="1"></output></span>
+          <input type="range" id="bn-b" min="-3" max="3" step="0.5" value="0" data-digits="1"></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Before: mean <b id="bn-m0">–</b> · spread <b id="bn-s0">–</b></span>
+        <span class="stat">After: mean <b id="bn-m1">–</b> · spread <b id="bn-s1">–</b></span>
+      </div>
+      <p class="challenge" id="ch-bn"><span>Challenge: whatever the drift, make the normalised activations centre on <strong>2</strong> with a spread of <strong>0.5</strong>. That's the network choosing its own preferred range with γ and β.</span></p>
+      <figcaption>However much the incoming numbers drift, BatchNorm first rescales them to mean 0 and spread 1, then applies two learnable knobs: γ stretches the spread and β moves the centre.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Spot overfitting.</strong> Keep a <span class="term" data-def="Data held back from training and used to check progress and choose settings. Unlike test data, you look at it during development.">validation set</span>. If training loss keeps falling while validation loss rises, the model is <span class="term" data-def="Fitting the training data so closely, noise and all, that performance on new data gets worse.">overfitting</span>: learning the noise, like memorising last year's exam answers.</li>
+      <li><strong>Dropout.</strong> During training, each hidden neuron is switched off with probability <em>p</em> (often 0.1 to 0.5) on every step. Neurons can't rely on specific partners, so they each learn robust features. The survivors are scaled up by 1/(1−p) so the total stays the same. At test time <span class="term" data-def="Randomly zeroing a fraction of neurons during training so the network can't depend on any single one. Turned off at test time.">dropout</span> is turned off.</li>
+      <li><strong>Weight decay.</strong> Gently shrink every weight a little on each step, as if big weights cost extra. The network then prefers simple, smooth solutions over wild, spiky ones. This is <span class="term" data-def="Adding a small penalty for large weights (L2 regularisation), so every update also nudges weights towards zero.">weight decay</span>.</li>
+      <li><strong>Early stopping.</strong> Watch the validation loss and stop when it hasn't improved for a while, then go back to the best weights. It's simple, free and very effective. That's <span class="term" data-def="Stopping training when validation loss stops improving, and keeping the best weights seen so far.">early stopping</span>.</li>
+      <li><strong>Batch normalisation.</strong> As earlier layers learn, the numbers flowing into later layers keep shifting. <span class="term" data-def="Normalising each layer's activations over a mini-batch to mean 0 and spread 1, then applying learnable scale (γ) and shift (β). Makes training faster and steadier.">BatchNorm</span> re-centres and re-scales them over each mini-batch, so every layer gets a steady, well-behaved input. Training becomes faster and less fussy about the learning rate.</li>
+      <li><strong>The cheapest fix of all: more data.</strong> More varied examples, or <em>data augmentation</em> (flipping, cropping, adding noise to images), make memorising much harder.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p><strong>Dropout</strong> with p = 0.5 on activations [2, 4, 6, 8]. The random mask is [keep, drop, keep, drop] and the survivors are scaled by 1/(1 − 0.5) = 2:</p>
+      <div class="formula">[2, 4, 6, 8] → [2×2, 0, 6×2, 0] = [4, 0, 12, 0]</div>
+      <p>This particular draw averages 4 instead of 5. But over many random masks, each output averages out to exactly its original value: half the time it's doubled and half the time it's 0.</p>
+      <p><strong>BatchNorm</strong> on a mini-batch [2, 4, 6, 8] (with γ = 1, β = 0):</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Step</th><th>Working</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Mean</td><td>(2+4+6+8) ÷ 4</td><td>5</td></tr>
+          <tr><td>Variance</td><td>(9+1+1+9) ÷ 4</td><td>5</td></tr>
+          <tr><td>Spread (std)</td><td>√5</td><td>2.236</td></tr>
+          <tr><td>Normalised</td><td>(x − 5) ÷ 2.236</td><td>[−1.342, −0.447, 0.447, 1.342]</td></tr>
+        </tbody>
+      </table></div>
+      <p>With γ = 0.5 and β = 2, these become 0.5 × value + 2 = [1.329, 1.776, 2.224, 2.671]: centred on 2 with spread 0.5.</p>
+      <p><strong>Weight decay</strong>: weight 3.0, learning rate 0.1, decay 0.01. On top of the normal update, each step subtracts 0.1 × 0.01 × 3.0 = 0.003, a tiny but constant pull towards 0.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Dropout is on when you use the model."</strong> No! Dropout only happens during training. At test time all neurons work (in PyTorch, <code>model.eval()</code> switches it off, and also tells BatchNorm to use its saved averages instead of the current batch). Forgetting <code>model.eval()</code> is one of the most common beginner bugs: predictions come out noisy and slightly wrong.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p><strong>Inverted dropout:</strong> during training, <var>m</var><sub><var>i</var></sub> ~ Bernoulli(1 − <var>p</var>) and <var>ã</var><sub><var>i</var></sub> = <var>m</var><sub><var>i</var></sub><var>a</var><sub><var>i</var></sub> / (1 − <var>p</var>), so 𝔼[<var>ã</var><sub><var>i</var></sub>] = <var>a</var><sub><var>i</var></sub>. At test time <var>ã</var> = <var>a</var>. You can view dropout as training an ensemble of 2<sup><var>n</var></sup> thinned networks that share weights.</p>
+      <p><strong>Weight decay / L2:</strong> minimise <var>L</var>(θ) + (λ/2)‖θ‖², whose gradient adds λθ, giving θ ← θ − η(∇<var>L</var> + λθ) = (1 − ηλ)θ − η∇<var>L</var>. For Adam, the decoupled version <em>AdamW</em> applies the (1 − ηλ) shrink separately, which works better.</p>
+      <p><strong>BatchNorm</strong> for a feature over a mini-batch of size <var>B</var>:</p>
+      <div class="formula">μ = (1/<var>B</var>) Σ <var>x</var><sub><var>i</var></sub>, &nbsp; σ² = (1/<var>B</var>) Σ (<var>x</var><sub><var>i</var></sub> − μ)², &nbsp; <var>x̂</var><sub><var>i</var></sub> = (<var>x</var><sub><var>i</var></sub> − μ) / √(σ² + ε), &nbsp; <var>y</var><sub><var>i</var></sub> = γ<var>x̂</var><sub><var>i</var></sub> + β</div>
+      <p>At inference it uses running averages of μ and σ² collected during training. Transformers use <em>LayerNorm</em> instead: the same formula, but averaged over the features of one example rather than over the batch.</p>
+      <p><strong>About the curves:</strong> they are generated from a simple model with seeded noise, shaped like typical real runs: exponential decay towards a floor, plus a slowly rising overfitting term on validation. Dropout and weight decay raise the training floor a little and shrink the overfitting term.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>A team building a model to detect diseases on rice leaves, from photos taken by farmers in Bangladesh, might only have a few thousand images. Without dropout, augmentation and early stopping, the model would memorise those exact photos (even the background of one farm!) and fail in a new district. Almost every production network uses some mix of these tricks.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+model = nn.Sequential(
+    nn.Linear(64, 128), nn.BatchNorm1d(128), nn.ReLU(), nn.Dropout(p=0.3),
+    nn.Linear(128, 128), nn.BatchNorm1d(128), nn.ReLU(), nn.Dropout(p=0.3),
+    nn.Linear(128, 10),
+)
+opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
+
+best, patience, bad = float("inf"), 8, 0
+for epoch in range(100):
+    model.train()                       # dropout ON, BatchNorm uses batch stats
+    train_one_epoch(model, opt)
+    model.eval()                        # dropout OFF, BatchNorm uses running stats
+    val = evaluate(model)
+    if val &lt; best:
+        best, bad = val, 0
+        torch.save(model.state_dict(), "best.pt")   # remember the best weights
+    else:
+        bad += 1
+        if bad &gt;= patience:            # early stopping
+            break
+model.load_state_dict(torch.load("best.pt"))
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>Training loss is 0.05 and still falling. Validation loss went from 0.40 up to 0.70. What is happening?</p>
+        <div class="opts">
+          <button class="opt">Underfitting: the network is too small.</button>
+          <button class="opt">Overfitting: it's memorising the training data.</button>
+          <button class="opt">Everything is fine; keep training.</button>
+        </div>
+        <p class="explain">A growing gap, with train getting better and validation getting worse, is the classic sign of overfitting. Time for regularisation or early stopping.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>With dropout p = 0.2, by how much are the surviving activations scaled during training?</p>
+        <div class="opts">
+          <button class="opt">× 0.2</button>
+          <button class="opt">× 0.8</button>
+          <button class="opt">× 1.25</button>
+          <button class="opt">They aren't scaled.</button>
+        </div>
+        <p class="explain">1 / (1 − 0.2) = 1 / 0.8 = 1.25. This keeps the expected total the same as at test time, when nothing is dropped.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>After BatchNorm with γ = 3 and β = −1, what are the mean and spread of the outputs?</p>
+        <div class="opts">
+          <button class="opt">Mean −1, spread 3.</button>
+          <button class="opt">Mean 0, spread 1.</button>
+          <button class="opt">Mean 3, spread −1.</button>
+        </div>
+        <p class="explain">BatchNorm first makes mean 0 and spread 1, then multiplies by γ (spread becomes 3) and adds β (mean becomes −1).</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Overfitting</strong> = training loss down, validation loss up. Always watch both.</li>
+        <li><strong>Dropout</strong> benches random neurons, <strong>weight decay</strong> keeps weights small, and <strong>early stopping</strong> quits at the best moment. They work best combined.</li>
+        <li><strong>BatchNorm</strong> keeps each layer's inputs centred and scaled, which makes training faster and steadier.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
