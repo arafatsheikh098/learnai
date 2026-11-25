@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gradient Descent · Machine Learning · LearnAI</title>
+  <meta name="description" content="Walk downhill in the fog to the best answer: see how the learning rate makes gradient descent slow, fast, bouncy or explosive, in 1D and 2D.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/gradient-descent.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="gradient-descent">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Gradient Descent</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>To find the lowest error, feel which way is downhill, take a small step that way, and repeat.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain the gradient as "the slope under your feet".</li>
+        <li>Predict what a too-small, good, or too-big learning rate does.</li>
+        <li>Read a gradient-descent path on a contour map.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>You're hiking in the hills of Bandarban and a thick fog rolls in. You can't see the valley, only the ground right under your feet. How do you get down?</p>
+      <p>Feel which way the ground tilts, take a step downhill, and feel again. Big steps get you there faster, but if they're too big you overshoot the valley floor and end up on the other slope. Tiny steps are safe but take all day. That is gradient descent.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-gd1">
+      <div class="viz-head"><h3>A ball rolling down the error curve</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="gd1-canvas" aria-label="A U-shaped error curve. A ball sits on it, and each step moves the ball downhill by the learning rate times the slope."></canvas>
+        <span class="viz-hint">Tap the curve to move the ball</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Learning rate (step size) <output data-digits="2"></output></span>
+          <input type="range" id="gd1-lr" min="0.01" max="1.1" step="0.01" value="0.1" data-digits="2"></label>
+        <label class="control"><span class="row">Fog: only see under your feet <input type="checkbox" id="gd1-fog"></span></label>
+        <div class="btn-row">
+          <button class="btn" id="gd1-step">Take 1 step</button>
+          <button class="btn ghost" id="gd1-run">▶ Auto run</button>
+          <button class="btn ghost" id="gd1-reset">Reset</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Steps <b id="gd1-steps">0</b></span>
+        <span class="stat">Position w <b id="gd1-w">–</b></span>
+        <span class="stat" id="gd1-loss-stat">Error (loss) <b id="gd1-loss">–</b></span>
+        <span class="stat">Slope under feet <b id="gd1-slope">–</b></span>
+        <span class="stat" id="gd1-status-stat">Status <b id="gd1-status">ready</b></span>
+      </div>
+      <p class="challenge" id="ch-gd1"><span>Challenge: starting from the left (press Reset), reach the bottom (error below 0.01) in <strong>4 steps or fewer</strong>. Then try a learning rate of 1.0, and then 1.05. What happens?</span></p>
+      <figcaption>The orange line is the slope under the ball. Each step moves the ball by <em>learning rate × slope</em>, so it moves fast where the curve is steep and slows down near the bottom, where the slope is almost flat.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Start anywhere.</strong> Pick a random setting for the model, like a random slope for our rickshaw line. Its error is probably high. That's fine.</li>
+      <li><strong>Feel the slope.</strong> Work out which way the error goes up and how steeply. That slope is the <span class="term" data-def="The slope of the error with respect to each setting: which way is uphill, and how steep. We step the opposite way.">gradient</span>. In fog, it's the tilt of the ground under your feet.</li>
+      <li><strong>Step downhill.</strong> Move the setting a little in the <em>opposite</em> direction of the gradient. How far depends on the <span class="term" data-def="A number that sets how big each downhill step is. Too small = slow; too big = overshoot or blow up.">learning rate</span>: new = old − learning rate × slope.</li>
+      <li><strong>Repeat.</strong> Feel the slope again and take another step. Each round is one <span class="term" data-def="One update step of the training loop.">iteration</span>. Near the bottom the slope flattens, so steps get smaller on their own.</li>
+      <li><strong>Stop at the bottom.</strong> When the slope is about zero (or we've done enough steps), we stop. We've found settings with a low error. This is the same <em>idea</em> that trains everything from our tiny line to giant neural networks.</li>
+    </ol>
+
+    <figure class="viz" id="viz-gd2">
+      <div class="viz-head"><h3>Two settings at once: a valley seen from above</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="gd2-canvas" aria-label="A contour map of an oval valley. Rings show equal error. The path of gradient descent is drawn as a line of dots from the start point to the bottom."></canvas>
+        <span class="viz-hint">Tap anywhere to choose a start</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Learning rate <output data-digits="2"></output></span>
+          <input type="range" id="gd2-lr" min="0.02" max="0.4" step="0.01" value="0.05" data-digits="2"></label>
+        <div class="btn-row">
+          <button class="btn" id="gd2-step">Take 1 step</button>
+          <button class="btn ghost" id="gd2-run">▶ Auto run</button>
+          <button class="btn ghost" id="gd2-reset">Reset</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Steps <b id="gd2-steps">0</b></span>
+        <span class="stat" id="gd2-loss-stat">Error (loss) <b id="gd2-loss">–</b></span>
+        <span class="stat" id="gd2-status-stat">Status <b id="gd2-status">ready</b></span>
+      </div>
+      <p class="challenge" id="ch-gd2"><span>Challenge: from the default start, get the error below 0.01 in <strong>20 steps or fewer</strong>. Too small is slow. Too big zig-zags across the narrow valley.</span></p>
+      <figcaption>Each ring is a "height line" (contour) where the error is the same, just like on a hiking map. The valley is long and narrow, so the steepest direction mostly points <em>across</em> the valley, not along it. That's why big steps zig-zag.</figcaption>
+    </figure>
+
+    <div class="example">
+      <h3>✍️ Worked example: three learning rates, by hand</h3>
+      <p>Error curve: <strong>loss = (w − 3)²</strong>. The bottom is at w = 3. Its slope is <strong>2 × (w − 3)</strong>. Start at w = 0. Rule: <strong>new w = w − learning rate × slope</strong>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Step</th><th>lr = 0.25 (good)</th><th>lr = 1.0 (bouncing)</th><th>lr = 1.25 (exploding)</th></tr></thead>
+        <tbody>
+          <tr><td>start</td><td>w = 0</td><td>w = 0</td><td>w = 0</td></tr>
+          <tr><td>1</td><td>slope −6 → 0 + 1.5 = <strong>1.5</strong></td><td>slope −6 → 0 + 6 = <strong>6</strong></td><td>slope −6 → 0 + 7.5 = <strong>7.5</strong></td></tr>
+          <tr><td>2</td><td>slope −3 → 1.5 + 0.75 = <strong>2.25</strong></td><td>slope 6 → 6 − 6 = <strong>0</strong></td><td>slope 9 → 7.5 − 11.25 = <strong>−3.75</strong></td></tr>
+          <tr><td>3</td><td>slope −1.5 → <strong>2.625</strong></td><td>back to <strong>6</strong>… forever</td><td>slope −13.5 → <strong>13.125</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>With 0.25, the distance to the bottom halves every step: 3 → 1.5 → 0.75 → 0.375. With 1.0, the ball jumps from one side to the other and never settles. With 1.25, each jump overshoots further than the last (3 → 4.5 → 6.75 → 10.125 away). The error explodes. This is called <strong>diverging</strong>.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"Bigger learning rate = faster learning, always." Only up to a point. Past it, the steps overshoot and the error gets <em>worse</em> each round. When a real model's loss suddenly shoots up to huge numbers or "NaN" during training, a too-large learning rate is the first thing to check.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula"><var>θ</var><sub>new</sub> = <var>θ</var> − <var class="hl2">η</var> ∇<var>L</var>(<var>θ</var>)</div>
+      <p><var>θ</var> holds all the model's settings (for a line: <var>w</var> and <var>b</var>). <var>η</var> (eta) is the learning rate, and ∇<var>L</var> is the gradient, the vector of partial derivatives ∂<var>L</var>/∂<var>θ</var><sub>j</sub>. For <var>L</var>(<var>w</var>) = (<var>w</var>−3)², the distance to the minimum gets multiplied by (1 − 2<var>η</var>) each step. So it converges when |1 − 2<var>η</var>| &lt; 1, which means 0 &lt; <var>η</var> &lt; 1. It bounces forever at <var>η</var> = 1 and diverges above that.</p>
+      <p>In the 2D valley, the error is ½(<var>p</var>² + 6<var>q</var>²) along tilted axes <var>p</var>, <var>q</var>. Each direction shrinks by its own factor: (1 − <var>η</var>) and (1 − 6<var>η</var>). The steep direction needs <var>η</var> &lt; 2/6 ≈ 0.33 to be stable, while the shallow one wants <var>η</var> as large as possible. The best compromise is <var>η</var> = 2/(1+6) ≈ 0.29. This tension between curvatures is why tricks like <em>momentum</em> and <em>Adam</em> exist. Real training also uses <em>stochastic</em> gradient descent, which estimates the slope from a small random batch of rows instead of the whole dataset.</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Every voice assistant, translation app and photo filter you use was trained by some form of gradient descent, sometimes billions of tiny downhill steps on huge computers. Even the rickshaw-fare line from last lesson can be found this way, and for big models it is the <em>only</em> practical way.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>import numpy as np
+
+# gradient descent for loss(w) = (w - 3)**2
+w, lr = 0.0, 0.25
+for step in range(10):
+    slope = 2 * (w - 3)          # the gradient
+    w = w - lr * slope           # step downhill
+    print(step + 1, round(w, 4), round((w - 3)**2, 6))
+
+# fitting the rickshaw line (w, b) by gradient descent on MSE
+km   = np.array([1, 2, 3.]); fare = np.array([40, 60, 70.])
+w, b, lr = 0.0, 0.0, 0.05
+for _ in range(5000):
+    err = w * km + b - fare
+    w -= lr * 2 * np.mean(err * km)    # dMSE/dw
+    b -= lr * 2 * np.mean(err)         # dMSE/db
+print(w, b)                            # ~15.0, ~26.67 (same as least squares)
+
+# scikit-learn's version:
+from sklearn.linear_model import SGDRegressor
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>The slope under your feet is <strong>+4</strong> (uphill to the right). Which way should you step?</p>
+        <div class="opts">
+          <button class="opt">Right, following the slope.</button>
+          <button class="opt">Don't move. The slope isn't zero yet.</button>
+          <button class="opt">Left, opposite to the slope.</button>
+        </div>
+        <p class="explain">The gradient points uphill. To go down we step the opposite way, which is why the rule has a minus sign: w − lr × slope.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>The error jumps from side to side and gets bigger every step. What's the most likely fix?</p>
+        <div class="opts">
+          <button class="opt">Lower the learning rate.</button>
+          <button class="opt">Raise the learning rate.</button>
+          <button class="opt">Run more steps.</button>
+        </div>
+        <p class="explain">Growing zig-zags mean each step overshoots the bottom by more than the last. Smaller steps fix it. More steps would only make it explode further.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>loss = (w − 3)², w = 5, learning rate = 0.1. What is the new w after one step?</p>
+        <div class="opts">
+          <button class="opt">5.4</button>
+          <button class="opt">4.6</button>
+          <button class="opt">3.0</button>
+          <button class="opt">4.9</button>
+        </div>
+        <p class="explain">Slope = 2 × (5 − 3) = 4. New w = 5 − 0.1 × 4 = 4.6, one step closer to the bottom at 3.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Why do the steps get smaller near the bottom, even though the learning rate doesn't change?</p>
+        <div class="opts">
+          <button class="opt">The computer gets tired.</button>
+          <button class="opt">The slope gets flatter, and step size = learning rate × slope.</button>
+          <button class="opt">The learning rate secretly shrinks.</button>
+        </div>
+        <p class="explain">Near the minimum the ground is nearly flat, so the slope is small, and so is each step. That's what lets the ball settle instead of rushing past.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Gradient</strong> = the slope of the error. It points uphill, so we step the other way.</li>
+        <li>Update rule: <strong>new = old − learning rate × slope</strong>. Repeat until the slope is about zero.</li>
+        <li>Learning rate too small → slow. Too big → zig-zag or explode. Just right → quick and steady.</li>
+        <li>The same simple loop trains most of modern ML, including deep learning.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

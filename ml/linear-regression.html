@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linear Regression · Machine Learning · LearnAI</title>
+  <meta name="description" content="Predict rickshaw fares by fitting a straight line. Drag points, move the slope and starting fare, and watch squared errors drawn as real squares.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="ml.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/linear-regression.js" defer></script>
+</head>
+<body data-course="ml" data-page="lesson" data-lesson="linear-regression">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Linear Regression</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Draw the straight line that sits closest to all your data points, then use that line to predict new numbers.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain what the slope and the intercept of a line mean in real life.</li>
+        <li>Measure how bad a line is with the mean squared error.</li>
+        <li>Say why "least squares" picks one best line.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>You've just arrived in Chattogram and every rickshaw-wala quotes a different fare. So you start noting your rides: <strong>1 km cost ৳40, 2 km cost ৳60, 3 km cost ৳75…</strong> Soon you notice a pattern: "There's a starting amount, and then roughly ৳20 more per km."</p>
+      <p>That sentence <em>is</em> a straight line: <strong>fare = starting fare + per-km rate × distance</strong>. Linear regression is the maths of finding the rate and starting fare that match your notebook best.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-lr">
+      <div class="viz-head"><h3>Rickshaw fare vs distance</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="lr-canvas" aria-label="Rickshaw rides plotted as distance in km against fare in taka, with a straight prediction line. Each error is drawn as a square whose area is the squared error."></canvas>
+        <span class="viz-hint">Drag the dots · tap empty space to add a ride</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Per-km rate (slope) <output data-digits="1" data-suffix=" ৳/km"></output></span>
+          <input type="range" id="lr-w" min="0" max="40" step="0.5" value="10" data-digits="1"></label>
+        <label class="control"><span class="row">Starting fare (intercept) <output data-suffix=" ৳"></output></span>
+          <input type="range" id="lr-b" min="0" max="60" step="1" value="40"></label>
+        <div class="btn-row">
+          <button class="btn" id="lr-best">Best fit</button>
+          <button class="btn ghost" id="lr-squares" aria-pressed="true">Hide squares</button>
+          <button class="btn ghost" id="lr-reset">Reset</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat" id="lr-mse-stat">Your MSE <b id="lr-mse">–</b></span>
+        <span class="stat">Best possible MSE <b id="lr-min">–</b></span>
+        <span class="stat">Line <b id="lr-eq">–</b></span>
+        <span class="stat">Fare for 2.5 km <b id="lr-pred">–</b></span>
+      </div>
+      <p class="challenge" id="ch-lr"><span>Challenge: using <strong>only the sliders</strong>, get your MSE within 25% of the best possible. For the starting rides, that means under 6.8.</span></p>
+      <figcaption>Each orange square's area is one ride's <em>squared</em> error. The MSE is the average size of those squares. A good line makes all of them small together. Press <strong>Best fit</strong> to watch the computer find the smallest total.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Guess a line.</strong> Any straight line has two dials: the <span class="term" data-def="How steep the line is: how much the prediction goes up for each 1 unit of input. Here, extra taka per km.">slope</span> (extra taka per km) and the <span class="term" data-def="Where the line crosses zero distance: the base amount before any km are added.">intercept</span> (the starting fare). The model's prediction is: fare = slope × km + intercept.</li>
+      <li><strong>Measure each miss.</strong> For every ride, the gap between the real fare and the line's guess is the <span class="term" data-def="The difference between the real value and the model's prediction. Also called the residual.">error</span>. Some are above the line and some below.</li>
+      <li><strong>Square the misses.</strong> We square each error. This makes every miss positive, and it punishes big misses much more than small ones: a ৳10 miss counts 100, but a ৳2 miss counts only 4.</li>
+      <li><strong>Average them.</strong> Add up the squares and divide by the number of rides. That's the <span class="term" data-def="Mean Squared Error: the average of the squared errors. Smaller is better; 0 means a perfect fit.">MSE</span>, one number that scores the whole line. Smaller is better.</li>
+      <li><strong>Find the line with the smallest MSE.</strong> This is called <span class="term" data-def="Choosing the line that makes the sum of squared errors as small as possible.">least squares</span>. For straight lines there's a neat formula that finds it in one shot. That's the Best fit button. Next lesson shows a way to get there step by step.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: which line is better?</h3>
+      <p>Three rides: <strong>1 km → ৳40</strong>, <strong>2 km → ৳60</strong>, <strong>3 km → ৳70</strong>. Let's score two lines.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>km</th><th>Real</th><th>Line A: 15·km + 25</th><th>Error²</th><th>Line B: 20·km + 20</th><th>Error²</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>40</td><td>40</td><td>0</td><td>40</td><td>0</td></tr>
+          <tr><td>2</td><td>60</td><td>55</td><td>5² = 25</td><td>60</td><td>0</td></tr>
+          <tr><td>3</td><td>70</td><td>70</td><td>0</td><td>80</td><td>10² = 100</td></tr>
+          <tr><td colspan="3"><strong>MSE</strong></td><td><strong>25 ÷ 3 ≈ 8.33</strong></td><td></td><td><strong>100 ÷ 3 ≈ 33.33</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>Line B gets two rides <em>exactly</em> right but loses badly, because one ৳10 miss squared is 100. Line A spreads its error more evenly and wins.</p>
+      <p>The true best (least-squares) line here is <strong>fare = 15·km + 26.67</strong>. Its guesses are 41.67, 56.67 and 71.67, so its errors are 1.67, −3.33 and 1.67. Squared that's 2.78 + 11.11 + 2.78 = 16.67, and the MSE is 16.67 ÷ 3 ≈ <strong>5.56</strong>, lower than both. For a 2.5 km ride it predicts 15 × 2.5 + 26.67 ≈ <strong>৳64</strong>.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span><p>"The best line must pass through as many points as possible." Not true! Line B above hits two points exactly and is still much worse. The best line usually passes through <em>none</em> of the points. It balances all the misses at once.</p></div>
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula"><var>ŷ</var> = <var class="hl1">w</var>·<var>x</var> + <var class="hl2">b</var> &nbsp;&nbsp;&nbsp; MSE(<var>w</var>, <var>b</var>) = <sup>1</sup>⁄<sub><var>n</var></sub> Σ<sub><var>i</var></sub> (<var>w</var><var>x</var><sub><var>i</var></sub> + <var>b</var> − <var>y</var><sub><var>i</var></sub>)²</div>
+      <p>MSE is a smooth bowl-shaped function of <var>w</var> and <var>b</var>. At the bottom of the bowl both slopes (derivatives) are zero. Solving those two equations gives the closed form:</p>
+      <div class="formula"><var>w</var> = Σ(<var>x</var><sub><var>i</var></sub> − <var>x̄</var>)(<var>y</var><sub><var>i</var></sub> − <var>ȳ</var>) ⁄ Σ(<var>x</var><sub><var>i</var></sub> − <var>x̄</var>)² &nbsp;&nbsp;&nbsp; <var>b</var> = <var>ȳ</var> − <var>w</var><var>x̄</var></div>
+      <p>For the worked example: <var>x̄</var> = 2 and <var>ȳ</var> = 56.67. Σ(<var>x</var>−<var>x̄</var>)(<var>y</var>−<var>ȳ</var>) = (−1)(−16.67) + 0 + (1)(13.33) = 30, and Σ(<var>x</var>−<var>x̄</var>)² = 2. So <var>w</var> = 15 and <var>b</var> = 56.67 − 30 = 26.67. With many features this becomes <var>w</var> = (<var>X</var><sup>T</sup><var>X</var>)<sup>−1</sup><var>X</var><sup>T</sup><var>y</var>, the "normal equation".</p>
+    </div>
+    <div class="callout real"><span class="label">Where you meet this in real life</span><p>Ride-sharing apps like Pathao and Uber set a base fare plus a per-km (and per-minute) rate, which is a line fitted to costs and demand. Economists fit lines to see how rice prices move with fuel prices. A cricket analyst might fit runs scored against balls faced to get a batter's typical scoring rate.</p></div>
+
+    <details class="code"><summary>For coders: the same idea in Python</summary>
+<pre><code>import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+
+km   = np.array([[1], [2], [3]])      # features must be 2-D: rows x columns
+fare = np.array([40, 60, 70])         # labels
+
+model = LinearRegression().fit(km, fare)
+print(model.coef_[0], model.intercept_)   # 15.0  26.666...
+print(model.predict([[2.5]]))             # [64.1666...]
+print(mean_squared_error(fare, model.predict(km)))   # 5.555...
+
+# the same answer with plain numpy (least squares)
+w, b = np.polyfit(km.ravel(), fare, deg=1)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>The line is <em>fare = 18 × km + 22</em>. What does the 18 mean?</p>
+        <div class="opts">
+          <button class="opt">Every ride costs ৳18.</button>
+          <button class="opt">Each extra km adds about ৳18 to the fare.</button>
+          <button class="opt">The ride takes 18 minutes.</button>
+        </div>
+        <p class="explain">18 is the slope: the change in fare per extra km. The 22 is the intercept, the starting amount.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>A line's errors on three rides are +2, −2 and +4. What is its MSE?</p>
+        <div class="opts">
+          <button class="opt">4 ÷ 3 ≈ 1.33</button>
+          <button class="opt">8 ÷ 3 ≈ 2.67</button>
+          <button class="opt">24 ÷ 3 = 8</button>
+          <button class="opt">0, because the errors cancel out.</button>
+        </div>
+        <p class="explain">Square first: 4 + 4 + 16 = 24. Then average: 24 ÷ 3 = 8. Squaring stops plus and minus errors from cancelling out.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Why do we square the errors instead of just adding them up?</p>
+        <div class="opts">
+          <button class="opt">So positive and negative errors can't cancel, and big misses count extra.</button>
+          <button class="opt">Because squares are easier to draw.</button>
+          <button class="opt">To make the numbers smaller.</button>
+        </div>
+        <p class="explain">Without squaring, +10 and −10 would add to 0 and a terrible line could look perfect. Squaring also makes one big miss hurt more than several small ones.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>One rickshaw ride was 2 km but cost ৳300 (heavy rain!). What happens to the best-fit line?</p>
+        <div class="opts">
+          <button class="opt">Nothing. One ride doesn't matter.</button>
+          <button class="opt">It gets pulled noticeably towards that point, because its squared error is huge.</button>
+          <button class="opt">The line disappears.</button>
+        </div>
+        <p class="explain">Squared error makes least squares sensitive to <em>outliers</em>. Try it: drag one point way up and watch Best fit chase it. In real projects you check for and handle such odd rows.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>Linear regression predicts a number with a straight line: <strong>prediction = slope × input + intercept</strong>.</li>
+        <li><strong>MSE</strong> = the average of the squared errors. It scores the whole line with one number.</li>
+        <li><strong>Least squares</strong> picks the line with the smallest MSE.</li>
+        <li>Squaring makes big misses (and outliers) count a lot.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
