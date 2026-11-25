@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deep Learning Glossary · LearnAI</title>
+  <meta name="description" content="A searchable A–Z glossary of 62 deep learning terms, from activation function to XOR, each explained in plain words with a link to the lesson that teaches it.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <style>
+    .g-letters { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 700; }
+    .g-letters a { text-decoration: none; }
+    .g-empty { color: var(--muted); }
+    mark { background: var(--accent-soft); color: var(--ink); border-radius: 3px; padding: 0 1px; }
+  </style>
+</head>
+<body data-course="dl" data-page="glossary">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <h1>Deep Learning Glossary</h1>
+    <p>Every term from the course in plain words, A to Z. Each one links to the lesson where you can see it in action.</p>
+    <input class="glossary-search" id="g-search" type="search" placeholder="Search 62 terms… (try &quot;gradient&quot; or &quot;memory&quot;)" aria-label="Search the glossary" autocomplete="off">
+    <nav class="g-letters" aria-label="Jump to letter"><a href="#letter-A">A</a> <a href="#letter-B">B</a> <a href="#letter-C">C</a> <a href="#letter-D">D</a> <a href="#letter-E">E</a> <a href="#letter-F">F</a> <a href="#letter-G">G</a> <a href="#letter-H">H</a> <a href="#letter-I">I</a> <a href="#letter-L">L</a> <a href="#letter-M">M</a> <a href="#letter-N">N</a> <a href="#letter-O">O</a> <a href="#letter-P">P</a> <a href="#letter-Q">Q</a> <a href="#letter-R">R</a> <a href="#letter-S">S</a> <a href="#letter-T">T</a> <a href="#letter-U">U</a> <a href="#letter-V">V</a> <a href="#letter-W">W</a> <a href="#letter-X">X</a></nav>
+    <p class="g-empty" id="g-count" aria-live="polite"></p>
+    <div class="glossary" id="glossary">
+      <section class="g-group" data-letter="A">
+        <h2 class="letter" id="letter-A">A</h2>
+        <dl>
+          <div class="g-item"><dt id="activation-function">Activation function</dt><dd>The rule that bends a neuron&#x27;s weighted sum before passing it on (ReLU, sigmoid, tanh…). Without it, stacked layers collapse into one straight line. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+          <div class="g-item"><dt id="adam">Adam</dt><dd>The most popular optimizer. It mixes momentum with a separate, self-adjusting step size for every weight. <a href="optimizers.html">Lesson: Optimizers →</a></dd></div>
+          <div class="g-item"><dt id="attention">Attention</dt><dd>A way for each word (token) to look at all the others and decide how much each matters to it right now. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+          <div class="g-item"><dt id="attention-weights">Attention weights</dt><dd>The percentages from softmax saying how much one word listens to each other word. Each row adds up to 100%. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="B">
+        <h2 class="letter" id="letter-B">B</h2>
+        <dl>
+          <div class="g-item"><dt id="backpropagation">Backpropagation</dt><dd>Working out every weight&#x27;s share of the blame for the loss by passing gradients backwards, layer by layer, with the chain rule. <a href="backpropagation.html">Lesson: Loss &amp; Backpropagation →</a></dd></div>
+          <div class="g-item"><dt id="batch-normalisation">Batch normalisation (BatchNorm)</dt><dd>Re-centring and re-scaling a layer&#x27;s activations over each mini-batch (mean 0, spread 1), then applying learnable γ and β. Makes training faster and steadier. <a href="regularization.html">Lesson: Dropout, BatchNorm &amp; Friends →</a></dd></div>
+          <div class="g-item"><dt id="bias">Bias</dt><dd>An extra number added to a neuron&#x27;s sum. It sets how easy it is for the neuron to say &#x27;yes&#x27; before looking at any input. <a href="neuron.html">Lesson: The Artificial Neuron →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="C">
+        <h2 class="letter" id="letter-C">C</h2>
+        <dl>
+          <div class="g-item"><dt id="causal-mask">Causal mask</dt><dd>Blocking each word from attending to words after it, so a language model can&#x27;t peek at the word it must predict. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+          <div class="g-item"><dt id="chain-rule">Chain rule</dt><dd>The calculus rule for slopes of functions inside functions: multiply the slopes of each step. Backprop is the chain rule applied many times. <a href="backpropagation.html">Lesson: Loss &amp; Backpropagation →</a></dd></div>
+          <div class="g-item"><dt id="cnn">CNN (convolutional neural network)</dt><dd>A network that slides small learned filters across an image to find patterns anywhere in it. Great for pictures. <a href="cnn.html">Lesson: Convolutional Networks →</a></dd></div>
+          <div class="g-item"><dt id="convolution">Convolution</dt><dd>Sliding a filter across an input and, at each spot, multiplying the overlapping numbers and adding them up. <a href="cnn.html">Lesson: Convolutional Networks →</a></dd></div>
+          <div class="g-item"><dt id="cross-entropy">Cross-entropy</dt><dd>The usual loss for classification: −log of the probability given to the right answer. Confident and wrong gives a big loss. <a href="backpropagation.html">Lesson: Loss &amp; Backpropagation →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="D">
+        <h2 class="letter" id="letter-D">D</h2>
+        <dl>
+          <div class="g-item"><dt id="decision-boundary">Decision boundary</dt><dd>The line or curve where a classifier switches from one answer to the other. <a href="training-live.html">Lesson: Train a Network Live →</a></dd></div>
+          <div class="g-item"><dt id="dropout">Dropout</dt><dd>Randomly switching off some neurons during training so the network can&#x27;t rely on any single one. It&#x27;s turned off at test time. <a href="regularization.html">Lesson: Dropout, BatchNorm &amp; Friends →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="E">
+        <h2 class="letter" id="letter-E">E</h2>
+        <dl>
+          <div class="g-item"><dt id="early-stopping">Early stopping</dt><dd>Stopping training when the validation loss stops improving, and keeping the best weights seen so far. <a href="regularization.html">Lesson: Dropout, BatchNorm &amp; Friends →</a></dd></div>
+          <div class="g-item"><dt id="embedding">Embedding</dt><dd>A list of numbers that stands for a word or item. Similar things end up with similar lists. <a href="rnn.html">Lesson: Recurrent Networks →</a></dd></div>
+          <div class="g-item"><dt id="epoch">Epoch</dt><dd>One full pass through all the training examples. <a href="training-live.html">Lesson: Train a Network Live →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="F">
+        <h2 class="letter" id="letter-F">F</h2>
+        <dl>
+          <div class="g-item"><dt id="feature-map">Feature map</dt><dd>The grid of outputs you get by sliding one filter over an image. Bright spots show where its pattern appears. <a href="cnn.html">Lesson: Convolutional Networks →</a></dd></div>
+          <div class="g-item"><dt id="filter">Filter (kernel)</dt><dd>A small grid of weights (for example 3×3) that a CNN slides across an image to detect one pattern, like a vertical edge. <a href="cnn.html">Lesson: Convolutional Networks →</a></dd></div>
+          <div class="g-item"><dt id="forward-pass">Forward pass</dt><dd>Running inputs through the network, layer by layer, to get a prediction. <a href="forward-pass.html">Lesson: The Forward Pass →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="G">
+        <h2 class="letter" id="letter-G">G</h2>
+        <dl>
+          <div class="g-item"><dt id="gates">Gates (LSTM/GRU)</dt><dd>Little 0-to-1 switches the network computes for itself, deciding what to forget, what to write and what to show. <a href="rnn.html">Lesson: Recurrent Networks →</a></dd></div>
+          <div class="g-item"><dt id="gelu">GELU</dt><dd>A smooth version of ReLU used in Transformers such as GPT. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+          <div class="g-item"><dt id="gradient">Gradient</dt><dd>How much the loss would change if a weight grew a tiny bit. Its sign says which way to move the weight, and its size says how much it matters. <a href="backpropagation.html">Lesson: Loss &amp; Backpropagation →</a></dd></div>
+          <div class="g-item"><dt id="gradient-descent">Gradient descent</dt><dd>Repeatedly nudging every weight a small step against its gradient so the loss goes downhill. <a href="backpropagation.html">Lesson: Loss &amp; Backpropagation →</a></dd></div>
+          <div class="g-item"><dt id="gru">GRU</dt><dd>Gated Recurrent Unit: a simpler cousin of the LSTM with an update gate and a reset gate. <a href="rnn.html">Lesson: Recurrent Networks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="H">
+        <h2 class="letter" id="letter-H">H</h2>
+        <dl>
+          <div class="g-item"><dt id="hidden-layer">Hidden layer</dt><dd>A layer between input and output. The network invents its values as useful in-between patterns. <a href="forward-pass.html">Lesson: The Forward Pass →</a></dd></div>
+          <div class="g-item"><dt id="hidden-state">Hidden state</dt><dd>An RNN&#x27;s memory: a vector passed from one step to the next, summarising what it has read so far. <a href="rnn.html">Lesson: Recurrent Networks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="I">
+        <h2 class="letter" id="letter-I">I</h2>
+        <dl>
+          <div class="g-item"><dt id="input-layer">Input layer</dt><dd>The first layer. It just holds the numbers you feed in. <a href="forward-pass.html">Lesson: The Forward Pass →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="L">
+        <h2 class="letter" id="letter-L">L</h2>
+        <dl>
+          <div class="g-item"><dt id="leaky-relu">Leaky ReLU</dt><dd>Like ReLU, but negative inputs leak through a little (for example ×0.01), so neurons never go completely silent. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+          <div class="g-item"><dt id="learning-rate">Learning rate</dt><dd>How big a step to take on each weight update. Too big overshoots, too small crawls. <a href="optimizers.html">Lesson: Optimizers →</a></dd></div>
+          <div class="g-item"><dt id="loss">Loss</dt><dd>One number measuring how wrong the predictions are. Training tries to make it small. <a href="backpropagation.html">Lesson: Loss &amp; Backpropagation →</a></dd></div>
+          <div class="g-item"><dt id="loss-landscape">Loss landscape</dt><dd>Picture every weight setting as a spot on a map, with the loss as its height. Training walks downhill on it. <a href="optimizers.html">Lesson: Optimizers →</a></dd></div>
+          <div class="g-item"><dt id="lstm">LSTM</dt><dd>Long Short-Term Memory: an RNN cell with a separate cell state and forget, input and output gates, so it can remember over long sequences. <a href="rnn.html">Lesson: Recurrent Networks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="M">
+        <h2 class="letter" id="letter-M">M</h2>
+        <dl>
+          <div class="g-item"><dt id="max-pooling">Max-pooling</dt><dd>Shrinking a feature map by keeping only the biggest value in each small block (for example 2×2). <a href="cnn.html">Lesson: Convolutional Networks →</a></dd></div>
+          <div class="g-item"><dt id="mini-batch">Mini-batch</dt><dd>A small group of training examples processed together before one weight update. <a href="training-live.html">Lesson: Train a Network Live →</a></dd></div>
+          <div class="g-item"><dt id="momentum">Momentum</dt><dd>An optimizer trick that keeps a running velocity, so steps speed up in steady directions and zig-zags cancel out. <a href="optimizers.html">Lesson: Optimizers →</a></dd></div>
+          <div class="g-item"><dt id="multi-head-attention">Multi-head attention</dt><dd>Running several attention operations side by side, each free to focus on a different kind of relationship. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="N">
+        <h2 class="letter" id="letter-N">N</h2>
+        <dl>
+          <div class="g-item"><dt id="neuron">Neuron</dt><dd>A unit that multiplies its inputs by weights, adds a bias, and applies an activation function. <a href="neuron.html">Lesson: The Artificial Neuron →</a></dd></div>
+          <div class="g-item"><dt id="non-linear">Non-linear</dt><dd>Not a straight line. Non-linear activations let stacked layers build curvy decision boundaries. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="O">
+        <h2 class="letter" id="letter-O">O</h2>
+        <dl>
+          <div class="g-item"><dt id="optimizer">Optimizer</dt><dd>The rule for turning gradients into weight updates: SGD, Momentum, RMSProp, Adam… <a href="optimizers.html">Lesson: Optimizers →</a></dd></div>
+          <div class="g-item"><dt id="output-layer">Output layer</dt><dd>The last layer. It gives the final prediction, often through a sigmoid or softmax. <a href="forward-pass.html">Lesson: The Forward Pass →</a></dd></div>
+          <div class="g-item"><dt id="overfitting">Overfitting</dt><dd>Fitting the training data so closely, noise and all, that the model does worse on new data. <a href="regularization.html">Lesson: Dropout, BatchNorm &amp; Friends →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="P">
+        <h2 class="letter" id="letter-P">P</h2>
+        <dl>
+          <div class="g-item"><dt id="parameters">Parameters</dt><dd>All the numbers a network can learn: its weights and biases. <a href="training-live.html">Lesson: Train a Network Live →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="Q">
+        <h2 class="letter" id="letter-Q">Q</h2>
+        <dl>
+          <div class="g-item"><dt id="query,-key,-value">Query, key, value</dt><dd>In attention: the query is what a word looks for, the key is what each word offers to be matched on, and the value is the information handed over. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="R">
+        <h2 class="letter" id="letter-R">R</h2>
+        <dl>
+          <div class="g-item"><dt id="relu">ReLU</dt><dd>Rectified Linear Unit: max(0, z). Negatives become 0 and positives pass through. The default hidden-layer activation. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+          <div class="g-item"><dt id="rmsprop">RMSProp</dt><dd>An optimizer that divides each step by a running average of recent gradient sizes, giving each weight its own step size. <a href="optimizers.html">Lesson: Optimizers →</a></dd></div>
+          <div class="g-item"><dt id="rnn">RNN (recurrent neural network)</dt><dd>A network that reads a sequence one step at a time, reusing the same cell and carrying a memory forward. <a href="rnn.html">Lesson: Recurrent Networks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="S">
+        <h2 class="letter" id="letter-S">S</h2>
+        <dl>
+          <div class="g-item"><dt id="sgd">SGD (stochastic gradient descent)</dt><dd>Gradient descent using a random mini-batch at each step: step = learning rate × gradient. <a href="optimizers.html">Lesson: Optimizers →</a></dd></div>
+          <div class="g-item"><dt id="sigmoid">Sigmoid</dt><dd>An S-shaped curve squashing any number into 0–1. Handy for &#x27;probability of yes&#x27; outputs. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+          <div class="g-item"><dt id="softmax">Softmax</dt><dd>Turns a list of scores into positive weights that add up to 1, giving exponentially more to bigger scores. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+          <div class="g-item"><dt id="step-function">Step function</dt><dd>Outputs 1 if the sum is above 0, otherwise 0. The original perceptron&#x27;s activation. <a href="neuron.html">Lesson: The Artificial Neuron →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="T">
+        <h2 class="letter" id="letter-T">T</h2>
+        <dl>
+          <div class="g-item"><dt id="tanh">Tanh</dt><dd>An S-shaped curve from −1 to 1, centred on 0. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+          <div class="g-item"><dt id="test-data">Test data</dt><dd>Examples kept aside and never trained on, used to check how well the model really works. <a href="training-live.html">Lesson: Train a Network Live →</a></dd></div>
+          <div class="g-item"><dt id="token">Token</dt><dd>A piece of text (a word or part of a word) that a language model reads and predicts one at a time. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+          <div class="g-item"><dt id="transformer">Transformer</dt><dd>An architecture built from stacked multi-head attention and feed-forward blocks. It&#x27;s behind GPT, BERT and most modern AI. <a href="attention.html">Lesson: Attention &amp; Transformers →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="U">
+        <h2 class="letter" id="letter-U">U</h2>
+        <dl>
+          <div class="g-item"><dt id="underfitting">Underfitting</dt><dd>When a model is too simple (or trained too little) to capture the pattern, so it does badly even on training data. <a href="training-live.html">Lesson: Train a Network Live →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="V">
+        <h2 class="letter" id="letter-V">V</h2>
+        <dl>
+          <div class="g-item"><dt id="validation-set">Validation set</dt><dd>Data held back to monitor training and choose settings like when to stop. <a href="regularization.html">Lesson: Dropout, BatchNorm &amp; Friends →</a></dd></div>
+          <div class="g-item"><dt id="vanishing-gradients">Vanishing gradients</dt><dd>When slopes multiplied through many layers (or time steps) become tiny, so early parts barely learn. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="W">
+        <h2 class="letter" id="letter-W">W</h2>
+        <dl>
+          <div class="g-item"><dt id="weight">Weight</dt><dd>A number on a connection that says how much an input matters and in which direction. <a href="neuron.html">Lesson: The Artificial Neuron →</a></dd></div>
+          <div class="g-item"><dt id="weight-decay">Weight decay</dt><dd>Gently shrinking all weights on every update (an L2 penalty), so the network prefers simpler solutions. <a href="regularization.html">Lesson: Dropout, BatchNorm &amp; Friends →</a></dd></div>
+          <div class="g-item"><dt id="weight-sharing">Weight sharing</dt><dd>Using the same filter weights at every position of an image. It means far fewer parameters, and patterns are found anywhere. <a href="cnn.html">Lesson: Convolutional Networks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="X">
+        <h2 class="letter" id="letter-X">X</h2>
+        <dl>
+          <div class="g-item"><dt id="xor">XOR</dt><dd>&#x27;Exactly one of two is true&#x27;. Its points sit at opposite corners, so no single straight line can separate them. <a href="activation-functions.html">Lesson: Activation Functions →</a></dd></div>
+        </dl>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  "use strict";
+  var input = document.getElementById("g-search");
+  var count = document.getElementById("g-count");
+  if (!input) return;
+  var items = Array.prototype.slice.call(document.querySelectorAll(".g-item"));
+  var groups = Array.prototype.slice.call(document.querySelectorAll(".g-group"));
+  var total = items.length;
+  function filter() {
+    var q = input.value.trim().toLowerCase();
+    var shown = 0;
+    items.forEach(function (it) {
+      var hit = !q || it.textContent.toLowerCase().indexOf(q) !== -1;
+      it.hidden = !hit;
+      if (hit) shown++;
+    });
+    groups.forEach(function (g) { g.hidden = !g.querySelector(".g-item:not([hidden])"); });
+    count.textContent = q ? (shown ? shown + " of " + total + " terms match \u201c" + input.value.trim() + "\u201d" : "No terms match \u201c" + input.value.trim() + "\u201d. Try a shorter word.") : total + " terms";
+  }
+  input.addEventListener("input", filter);
+  filter();
+})();
+</script>
+</body>
+</html>
