@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Optimizers: SGD, Momentum, RMSProp, Adam · Deep Learning · LearnAI</title>
+  <meta name="description" content="Race SGD, Momentum, RMSProp and Adam across a loss landscape. Drag the start point, change the learning rate and see why smarter optimizers walk downhill faster.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/optimizers.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="optimizers">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Optimizers: SGD, Momentum, Adam</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>An optimizer decides <em>how</em> to step downhill on the loss: plain SGD follows the slope, Momentum builds up speed like a rolling ball, and RMSProp and Adam adjust the step size separately for every direction.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Picture training as walking downhill on a "loss landscape".</li>
+        <li>Explain what momentum and adaptive step sizes add to plain gradient descent.</li>
+        <li>Predict when each optimizer zig-zags, gets stuck or flies off.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Picture the winding hill roads around Chattogram, say near Batali Hill or the road to Rangamati. You're in a foggy valley and want to reach the lowest point, but you can only feel the slope right under your feet.</p>
+      <ul>
+        <li><strong>SGD</strong> is a careful walker. Each step goes exactly where the ground slopes down right now. In a small dip on the side of the road, the slope is flat, so the walker stops, even though the real bottom is further on.</li>
+        <li><strong>Momentum</strong> is a ball rolling down the road. It builds up speed, rolls straight through small dips and over bumps, and smooths out the zig-zags.</li>
+        <li><strong>RMSProp / Adam</strong> are clever walkers who adjust their stride. On a steep slope they take small careful steps. On gentle stretches they take bigger ones. Adam also has a bit of the ball's momentum.</li>
+      </ul>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-opt">
+      <div class="viz-head"><h3>Four optimizers race to the bottom</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="opt-canvas" aria-label="Contour map of a loss landscape, like a hiking map. Darker areas are higher. A star marks the lowest point. Coloured trails show SGD, Momentum, RMSProp and Adam walking downhill from the same start point."></canvas>
+        <span class="viz-hint">Tap or drag anywhere to move the start ●</span>
+      </div>
+      <div class="controls">
+        <div class="btn-row"><button class="btn" id="opt-run">▶ Race!</button><button class="btn ghost" id="opt-reset">Reset</button></div>
+        <label class="control"><span class="row">Landscape</span>
+          <select id="opt-surface" aria-label="Loss landscape">
+            <option value="ravine">Long narrow valley</option>
+            <option value="bumpy">🛺 Bumpy hill road (side dip)</option>
+            <option value="banana">Banana-shaped valley</option>
+          </select></label>
+        <label class="control"><span class="row">Learning rate <output id="opt-lr-out" data-manual>0.05</output></span>
+          <input type="range" id="opt-lr" min="0" max="100" step="1" value="50" aria-label="Learning rate (log scale)"></label>
+        <label class="control"><span class="row">Gradient noise (mini-batch wobble) <output data-suffix="%"></output></span>
+          <input type="range" id="opt-noise" min="0" max="100" step="10" value="0"></label>
+      </div>
+      <div class="controls legend" id="opt-legend" style="gap:8px 18px">
+        <label><input type="checkbox" data-opt="sgd" checked> <i style="background:var(--c2)"></i>SGD</label>
+        <label><input type="checkbox" data-opt="mom" checked> <i style="background:var(--c1)"></i>Momentum</label>
+        <label><input type="checkbox" data-opt="rms" checked> <i style="background:var(--c3)"></i>RMSProp</label>
+        <label><input type="checkbox" data-opt="adam" checked> <i style="background:var(--c4)"></i>Adam</label>
+      </div>
+      <div class="readout" id="opt-readout">
+        <span class="stat">Step <b id="opt-step">0</b> / 300</span>
+        <span class="stat" id="st-sgd">SGD <b>–</b></span>
+        <span class="stat" id="st-mom">Momentum <b>–</b></span>
+        <span class="stat" id="st-rms">RMSProp <b>–</b></span>
+        <span class="stat" id="st-adam">Adam <b>–</b></span>
+      </div>
+      <p class="challenge" id="ch-opt"><span>Challenge: on the <strong>🛺 Bumpy hill road</strong>, plain SGD gets stuck in the side dip. Find a learning rate where <strong>Adam escapes too</strong> and reaches the ★, while SGD stays stuck. (Momentum should make it as well.)</span></p>
+      <figcaption>The map works like a hiking map: each ring is a contour line where the loss is the same, and darker shading is higher ground. "★ in N" means that optimizer reached the lowest point in N steps. Try the banana valley with a high learning rate. Who flies off the map?</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>The loss landscape.</strong> Imagine every possible setting of the weights as a spot on a map, and the loss at that setting as the height of the ground. Training means finding a low spot. Real networks have millions of weights (directions), but a 2-weight map shows the idea.</li>
+      <li><strong>SGD: follow the slope.</strong> Take a step in the steepest downhill direction, sized by the learning rate. Simple, but in a long narrow valley it bounces between the steep walls and crawls along the gentle floor. <span class="term" data-def="Stochastic Gradient Descent: step = learning rate × slope, in the downhill direction. 'Stochastic' because the slope is estimated from a random mini-batch.">SGD</span> is the base that everything else improves on.</li>
+      <li><strong>Momentum: remember your speed.</strong> Keep a running "velocity" that adds up past slopes. Zig-zags cancel out, the steady downhill direction adds up, and you can coast through small dips. That's <span class="term" data-def="An optimizer that keeps a running velocity: velocity = 0.9 × old velocity + slope, then step along the velocity. It speeds up in consistent directions and smooths zig-zags.">momentum</span>.</li>
+      <li><strong>RMSProp: a step size for each direction.</strong> Track how big the slopes usually are in each direction, then divide by that. Steep, bouncy directions get small steps. Flat directions get bigger ones. That's <span class="term" data-def="An optimizer that divides each step by a running average of recent slope sizes, so every direction gets its own step size.">RMSProp</span>.</li>
+      <li><strong>Adam: both at once.</strong> <span class="term" data-def="Adaptive Moment Estimation: combines momentum (average of slopes) with RMSProp-style scaling (average of squared slopes). The most popular default optimizer.">Adam</span> combines momentum with per-direction step sizes, plus a small correction for the first few steps. It's the default choice for most deep learning today. It isn't always the fastest, but it's rarely terrible.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: three steps on a simple slope</h3>
+      <p>Imagine the slope is a constant <strong>2</strong> (a steady hill), the learning rate is <strong>0.1</strong>, and momentum uses 0.9.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Step</th><th>SGD step = 0.1 × 2</th><th>Momentum velocity = 0.9 × old + 2</th><th>Momentum step = 0.1 × velocity</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>0.2</td><td>0.9 × 0 + 2 = 2</td><td>0.2</td></tr>
+          <tr><td>2</td><td>0.2</td><td>0.9 × 2 + 2 = 3.8</td><td>0.38</td></tr>
+          <tr><td>3</td><td>0.2</td><td>0.9 × 3.8 + 2 = 5.42</td><td>0.542</td></tr>
+        </tbody>
+      </table></div>
+      <p>SGD moves the same 0.2 every step. Momentum speeds up: 0.2, then 0.38, then 0.542, heading towards 2 per step (that's 0.1 × 2 ÷ (1 − 0.9)). On a long gentle slope this makes it about 10× faster. Adam's first step, by contrast, is almost exactly the learning rate (0.1) <em>whatever</em> the slope is. It cares about the slope's direction and consistency, not its raw size.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Adam is always the best."</strong> Not quite. On the race above you'll find spots where plain SGD or Momentum wins. Some state-of-the-art image models are still trained with SGD + momentum because it can end up in "flatter" valleys that generalise better. Adam is a great default because it needs less tuning, not because it always wins.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The update rules</h3>
+      <p>Let <var>g</var> be the gradient at step <var>t</var>, η the learning rate. All operations are per-coordinate.</p>
+      <div class="formula">SGD: &nbsp; θ ← θ − η <var>g</var></div>
+      <div class="formula">Momentum: &nbsp; <var>v</var> ← β<var>v</var> + <var>g</var>, &nbsp; θ ← θ − η<var>v</var> &nbsp;&nbsp; (β = 0.9)</div>
+      <div class="formula">RMSProp: &nbsp; <var>s</var> ← ρ<var>s</var> + (1−ρ)<var>g</var>², &nbsp; θ ← θ − η <var>g</var> / (√<var>s</var> + ε) &nbsp;&nbsp; (ρ = 0.9)</div>
+      <div class="formula">Adam: &nbsp; <var>m</var> ← β₁<var>m</var> + (1−β₁)<var>g</var>, &nbsp; <var>s</var> ← β₂<var>s</var> + (1−β₂)<var>g</var>², &nbsp; <var>m̂</var> = <var>m</var>/(1−β₁<sup>t</sup>), &nbsp; <var>ŝ</var> = <var>s</var>/(1−β₂<sup>t</sup>), &nbsp; θ ← θ − η <var>m̂</var> / (√<var>ŝ</var> + ε)</div>
+      <p>The defaults are β₁ = 0.9, β₂ = 0.999 and ε = 10⁻⁸. At <var>t</var> = 1, <var>m̂</var> = <var>g</var> and <var>ŝ</var> = <var>g</var>², so the step is η·<var>g</var>/|<var>g</var>| = ±η. That's why Adam's first steps have size η whatever the gradient's scale.</p>
+      <p><strong>Why SGD zig-zags in a ravine:</strong> along a direction with curvature λ, SGD multiplies the distance to the minimum by (1 − ηλ) each step. If ηλ &gt; 1 that factor is negative (it bounces side to side). If ηλ &gt; 2 the bounces grow and it diverges. In a narrow valley, λ is large across the valley and small along it, so no single η suits both directions. Momentum and adaptive methods both attack this mismatch.</p>
+      <p>This page uses the formulas above exactly (PyTorch's conventions) on 2-variable functions. The landscapes are a rotated elongated bowl, a bowl with a Gaussian side-dip, and a scaled Rosenbrock function.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>When engineers trained the large language models behind chatbots, they used AdamW (Adam plus weight decay) with a learning rate that warms up and then slowly decreases. Bangla speech and handwriting models trained at universities in Bangladesh typically use Adam too. Choosing the optimizer and learning rate is one of the first knobs every practitioner turns.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+
+def f(p):                                    # a narrow valley
+    x, y = p
+    return 0.1 * x**2 + 2 * y**2
+
+for name, make in {
+    "SGD":      lambda ps: torch.optim.SGD(ps, lr=0.05),
+    "Momentum": lambda ps: torch.optim.SGD(ps, lr=0.05, momentum=0.9),
+    "RMSProp":  lambda ps: torch.optim.RMSprop(ps, lr=0.05, alpha=0.9),
+    "Adam":     lambda ps: torch.optim.Adam(ps, lr=0.05),
+}.items():
+    p = torch.tensor([-3.0, 1.5], requires_grad=True)
+    opt = make([p])
+    for step in range(100):
+        loss = f(p)
+        opt.zero_grad(); loss.backward(); opt.step()
+    print(f"{name:9s} final loss {f(p).item():.4f}")
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>In a long, narrow valley, why does plain SGD zig-zag?</p>
+        <div class="opts">
+          <button class="opt">Because its learning rate is always too small.</button>
+          <button class="opt">The walls are steep (big steps across) while the floor is gentle (tiny steps along), so it bounces side to side.</button>
+          <button class="opt">Because it uses random numbers to choose its direction.</button>
+        </div>
+        <p class="explain">SGD's step is proportional to the slope. Across the valley the slope is big, so it overshoots. Along the valley it's small, so progress is slow.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>How can momentum escape a small dip that traps SGD?</p>
+        <div class="opts">
+          <button class="opt">It takes random jumps.</button>
+          <button class="opt">It restarts training from scratch.</button>
+          <button class="opt">Its built-up speed carries it through, like a ball rolling over a small bump.</button>
+        </div>
+        <p class="explain">Momentum's velocity remembers past slopes. When the slope flattens inside a dip, the velocity is still large, so it keeps moving.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>With momentum 0.9, a constant slope of 2 and learning rate 0.1, what is the second step's size?</p>
+        <div class="opts">
+          <button class="opt">0.38</button>
+          <button class="opt">0.2</button>
+          <button class="opt">0.4</button>
+          <button class="opt">3.8</button>
+        </div>
+        <p class="explain">velocity₁ = 2, velocity₂ = 0.9 × 2 + 2 = 3.8, and step = 0.1 × 3.8 = 0.38. (3.8 is the velocity, not the step.)</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>Training = walking downhill on the loss landscape. The <strong>optimizer</strong> is your walking style.</li>
+        <li><strong>Momentum</strong> builds speed and smooths zig-zags. <strong>RMSProp/Adam</strong> give each direction its own step size.</li>
+        <li><strong>Adam</strong> is a robust default, but the learning rate still matters most. Too big flies off, too small crawls.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

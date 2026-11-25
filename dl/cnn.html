@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Convolutional Networks (CNNs) · Deep Learning · LearnAI</title>
+  <meta name="description" content="How computers see pictures: draw on a pixel grid, slide a 3×3 filter across it, and watch edges light up in the feature map, then ReLU and max-pooling. Explained with Bangla handwritten digits.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/cnn.js" defer></script>
+</head>
+<body data-course="dl" data-page="lesson" data-lesson="cnn">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Convolutional Networks (CNNs)</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A CNN slides small pattern-detectors (filters) across a picture, so the same "edge finder" or "curve finder" works anywhere in the image, then stacks these detectors to recognise bigger shapes.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Compute what a 3×3 filter outputs at one spot by hand.</li>
+        <li>Explain why reusing one small filter everywhere is so powerful.</li>
+        <li>Describe what ReLU and max-pooling do to a feature map.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>A teacher is checking a pile of handwritten Bangla exam scripts. She doesn't stare at the whole page at once. Her eyes sweep across it with a small "window", looking for familiar strokes: a curve here, a straight line there, the <em>matra</em> (the line on top) over there.</p>
+      <p>And she uses the <strong>same</strong> eye for every part of the page. A curve in the top-left corner looks the same as a curve in the bottom-right. A CNN works exactly like this: one small filter, swept over the whole picture.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-cnn">
+      <div class="viz-head"><h3>Slide a filter over your drawing</h3><span class="badge">Interactive</span></div>
+      <div class="split">
+        <div class="viz-stage">
+          <canvas id="cnn-input" aria-label="A 16 by 16 pixel drawing grid. You can draw on it with mouse or finger. A highlighted 3 by 3 window shows where the filter is currently looking."></canvas>
+          <span class="viz-hint">Draw here (start on ink to erase)</span>
+        </div>
+        <div class="viz-stage">
+          <canvas id="cnn-feature" aria-label="The 14 by 14 feature map: the filter's output at every position. Blue means a strong positive match, orange a negative one. Hover or tap a cell to see its calculation."></canvas>
+          <span class="viz-hint">Feature map (tap a cell)</span>
+        </div>
+      </div>
+      <div class="viz-stage short">
+        <canvas id="cnn-pool" aria-label="The feature map after ReLU (negatives become 0) and after 2 by 2 max-pooling, which shrinks it to 7 by 7 by keeping the biggest value in each block." style="height:200px"></canvas>
+      </div>
+      <div class="controls">
+        <div class="control" style="flex:0 0 auto;min-width:0"><span class="row">Filter (kernel), editable</span>
+          <div id="cnn-kernel" style="display:grid;grid-template-columns:repeat(3,56px);gap:4px" role="group" aria-label="3 by 3 kernel values"></div>
+        </div>
+        <div class="control">
+          <label class="row" for="cnn-kpreset">Filter preset</label>
+          <select id="cnn-kpreset">
+            <option value="vertical">Vertical edge</option>
+            <option value="horizontal">Horizontal edge</option>
+            <option value="blur">Blur</option>
+            <option value="sharpen">Sharpen</option>
+            <option value="custom">Custom (your numbers)</option>
+          </select>
+          <label class="row" for="cnn-image" style="margin-top:8px">Picture</label>
+          <select id="cnn-image">
+            <option value="bn3">Bangla digit ৩ (three)</option>
+            <option value="bn0">Bangla digit ০ (zero)</option>
+            <option value="bn5">Bangla digit ৫ (five)</option>
+            <option value="bn7">Bangla digit ৭ (seven)</option>
+            <option value="box">A box</option>
+            <option value="diag">Diagonal line ╲</option>
+            <option value="hline">Horizontal line</option>
+            <option value="blank">Blank (draw your own)</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="cnn-slide">▶ Slide the filter</button>
+          <button class="btn ghost" id="cnn-clear">Clear</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Window at <b id="cnn-pos">–</b></span>
+        <span class="stat">Filter output <b id="cnn-val">–</b></span>
+        <span class="stat">Strongest response <b id="cnn-max">–</b></span>
+      </div>
+      <div class="readout" style="font-family:var(--mono);font-size:.78rem" id="cnn-calc" aria-live="polite">–</div>
+      <div class="readout">
+        <span class="stat" id="cnn-t1">Diagonal test <b>–</b></span>
+        <span class="stat" id="cnn-t2">Horizontal test <b>–</b></span>
+      </div>
+      <p class="challenge" id="ch-cnn"><span>Challenge: design your own <strong>diagonal-line detector</strong>. Edit the 9 numbers so the filter scores <strong>3 or more</strong> on a ╲ diagonal line, but <strong>1 or less</strong> on a horizontal line. The two "test" readouts above check your filter on both pictures.</span></p>
+      <figcaption>The window multiplies the 9 pixels under it by the 9 filter numbers and adds them up. That single number goes into the feature map. Then it moves one step and repeats. Blue cells mean "pattern found here".</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>A picture is a grid of numbers.</strong> Here 1 = ink and 0 = paper. A phone photo is the same idea, just millions of numbers (three per pixel for red, green and blue).</li>
+      <li><strong>A filter is a tiny grid of weights.</strong> Our <span class="term" data-def="A small grid of weights (here 3×3) that is slid across the image to detect one pattern, like a vertical edge. Also called a kernel.">filter</span> is 3×3. The "vertical edge" filter has +1s on the left, −1s on the right and 0s in the middle. It shouts when ink is on the left and paper is on the right.</li>
+      <li><strong>Slide and multiply.</strong> Put the filter on the top-left corner. Multiply each pixel by the filter number on top of it, and add up all 9 products. That's one output. Move one pixel right and repeat across the whole picture. This sliding is a <span class="term" data-def="Sliding a filter across an image and, at each spot, multiplying overlapping numbers and adding them up. The result is a feature map.">convolution</span>.</li>
+      <li><strong>The result is a feature map.</strong> A <span class="term" data-def="The grid of outputs from sliding one filter across the input. High values mark where the filter's pattern appears.">feature map</span> shows <em>where</em> the pattern appeared. A 16×16 picture with a 3×3 filter gives a 14×14 map, because the window has to fit.</li>
+      <li><strong>ReLU, then pool.</strong> ReLU turns negatives into 0 ("no match is just no match"). Then <span class="term" data-def="Shrinking a feature map by keeping only the largest value in each small block (here 2×2). It keeps 'the pattern is around here' and drops the exact position.">max-pooling</span> keeps the biggest value in each 2×2 block, halving the size. The network now knows "there's an edge around here" without caring about the exact pixel.</li>
+      <li><strong>Stack layers.</strong> The next layer runs filters over these feature maps. It finds <em>combinations</em>: two edges make a corner, curves make a loop, loops plus a tail make a ৯. Deeper layers see bigger, more meaningful shapes.</li>
+      <li><strong>The network learns the filters.</strong> We picked the filter numbers by hand here. A real CNN starts with random filters and learns them by backprop, exactly like any other weights. Early layers usually end up looking just like our edge detectors!</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p>Vertical-edge filter: every row is <strong>[1, 0, −1]</strong>. Two different 3×3 patches of a picture:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Patch (rows)</th><th>Working (each row: left×1 + middle×0 + right×−1)</th><th>Output</th></tr></thead>
+        <tbody>
+          <tr><td>[1,1,0] [1,1,0] [1,1,0]<br><small>ink on the left, paper on the right</small></td><td>(1+0−0) + (1+0−0) + (1+0−0)</td><td><strong>3</strong> (strong edge!)</td></tr>
+          <tr><td>[1,1,1] [1,1,1] [1,1,1]<br><small>solid ink</small></td><td>(1+0−1) + (1+0−1) + (1+0−1)</td><td><strong>0</strong> (no edge)</td></tr>
+          <tr><td>[0,1,1] [0,1,1] [0,1,1]<br><small>paper on the left, ink on the right</small></td><td>(0+0−1) × 3 rows</td><td><strong>−3</strong> (opposite edge; ReLU makes it 0)</td></tr>
+        </tbody>
+      </table></div>
+      <p>Max-pooling a 2×2 block [0, 3, 1, 2] keeps just <strong>3</strong>.</p>
+    </div>
+
+    <div class="callout tip"><span class="label">Why reuse one small filter everywhere?</span>
+      <p>Imagine connecting every one of the 256 pixels to every one of the 196 outputs with its own weight. That's 256 × 196 = <strong>50,176 weights</strong>, and a "curve" in the corner would have to be learned separately from a curve in the middle. A convolution uses the <strong>same 9 weights</strong> everywhere. It needs far fewer numbers, learns from far fewer examples, and a pattern learned in one place automatically works in every other place. That's called <span class="term" data-def="Using the same filter weights at every position of the image. It slashes the number of parameters and makes detection work anywhere in the picture.">weight sharing</span>.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"A CNN looks at the whole image at once, like we do."</strong> Each first-layer filter only ever sees a 3×3 window! The "big picture" is built up gradually: after a few layers of filters and pooling, each neuron effectively sees a large area. It's lots of small, local looks, stacked.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p>For input <var>X</var> and a <var>k</var>×<var>k</var> kernel <var>K</var> with bias <var>b</var>, the output at row <var>i</var>, column <var>j</var> is:</p>
+      <div class="formula"><var>Y</var>[<var>i</var>, <var>j</var>] = <var>b</var> + Σ<sub><var>u</var>=0..<var>k</var>−1</sub> Σ<sub><var>v</var>=0..<var>k</var>−1</sub> <var>K</var>[<var>u</var>, <var>v</var>] · <var>X</var>[<var>i</var>+<var>u</var>, <var>j</var>+<var>v</var>]</div>
+      <p>(Strictly that's cross-correlation, but deep learning calls it convolution.) The output size with input <var>n</var>, kernel <var>k</var>, padding <var>p</var> and stride <var>s</var> is ⌊(<var>n</var> + 2<var>p</var> − <var>k</var>)/<var>s</var>⌋ + 1. Here that's (16 − 3)/1 + 1 = 14, and 2×2 pooling with stride 2 gives 7.</p>
+      <p>Real layers have many input channels (RGB, or the previous layer's feature maps) and many filters. A layer with <var>C</var><sub>in</sub> input channels and <var>C</var><sub>out</sub> filters of size <var>k</var>×<var>k</var> has <var>C</var><sub>out</sub>·(<var>C</var><sub>in</sub>·<var>k</var>² + 1) parameters. For example, 3→32 channels with 3×3 kernels gives 32·(27 + 1) = 896.</p>
+      <p>The <em>receptive field</em> grows with depth. Two stacked 3×3 convolutions see a 5×5 region and three see 7×7, with fewer parameters than one big 7×7 kernel. That's the key idea behind VGG and ResNet.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Bangladeshi researchers built open datasets of handwritten Bangla digits and letters, such as <em>NumtaDB</em> (from the Bengali.AI community) and <em>BanglaLekha-Isolated</em>. CNNs trained on them reach very high accuracy. That technology helps read postal codes, forms and old documents. CNNs also power face unlock, medical X-ray screening and the camera that reads a bKash QR code.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+img = torch.zeros(1, 1, 16, 16)                 # batch, channel, H, W
+img[0, 0, 4:12, 6] = 1.0                        # a vertical stroke
+
+edge = torch.tensor([[1., 0., -1.]] * 3).view(1, 1, 3, 3)
+fmap = F.conv2d(img, edge)                      # -&gt; shape (1, 1, 14, 14)
+pooled = F.max_pool2d(F.relu(fmap), 2)          # -&gt; shape (1, 1, 7, 7)
+
+# A tiny digit classifier for 28x28 Bangla digits (10 classes: ০–৯)
+cnn = nn.Sequential(
+    nn.Conv2d(1, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),   # 28 -&gt; 14
+    nn.Conv2d(16, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),  # 14 -&gt; 7
+    nn.Flatten(), nn.Linear(32 * 7 * 7, 10),
+)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>A 3×3 filter with every value 1 sits on a patch with 4 inked pixels (1s) and 5 blank ones (0s). What does it output?</p>
+        <div class="opts">
+          <button class="opt">9</button>
+          <button class="opt">5</button>
+          <button class="opt">4</button>
+          <button class="opt">1</button>
+        </div>
+        <p class="explain">Each inked pixel contributes 1 × 1 = 1 and each blank one 1 × 0 = 0, so the sum is 4. This filter simply counts ink. Divide it by 9 and you get the blur filter.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Why do CNNs reuse the same filter at every position?</p>
+        <div class="opts">
+          <button class="opt">A pattern like an edge looks the same anywhere, so one filter can find it everywhere with very few weights.</button>
+          <button class="opt">Because computers can only store 9 numbers per layer.</button>
+          <button class="opt">So that the output is always bigger than the input.</button>
+        </div>
+        <p class="explain">Weight sharing means one set of 9 weights detects the pattern in every location. That's fewer weights and less data needed, and it works wherever the pattern appears.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>What does 2×2 max-pooling do to a 14×14 feature map?</p>
+        <div class="opts">
+          <button class="opt">Makes it 28×28 by copying values.</button>
+          <button class="opt">Shrinks it to 7×7, keeping the largest value of each 2×2 block.</button>
+          <button class="opt">Averages it into a single number.</button>
+        </div>
+        <p class="explain">Each 2×2 block becomes one cell holding its maximum, so the size halves in both directions. It keeps "the pattern is somewhere here" and drops the exact pixel position.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>A <strong>filter</strong> is a tiny grid of weights, slid across the image. Its outputs form a <strong>feature map</strong>.</li>
+        <li><strong>Weight sharing</strong>: the same filter everywhere means few weights and patterns found anywhere.</li>
+        <li><strong>ReLU + pooling</strong> clean up and shrink. Stacked layers go from edges to strokes to whole digits.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
