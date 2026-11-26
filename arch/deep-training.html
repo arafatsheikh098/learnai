@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why Deep Nets Were Hard to Train · Architectures · LearnAI</title>
+  <meta name="description" content="Run a real 5–30 layer network in your browser and watch activations and gradients vanish or explode layer by layer. Compare sigmoid, tanh and ReLU, and see why Xavier and He initialisation fix it.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/deep-training.js" defer></script>
+  <style>
+    #dt-act-canvas { height: 270px; }
+    #dt-grad-canvas { height: 290px; }
+    .dt-sep { border-top: 1px solid var(--line); }
+    @media (max-width: 900px) { #dt-act-canvas { height: 240px; } #dt-grad-canvas { height: 260px; } }
+  </style>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="deep-training">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Why Deep Nets Were Hard to Train</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Every layer multiplies the signal, so in a deep network a multiplier even a little below 1 makes the learning signal vanish and a little above 1 makes it explode, and good initialisation keeps it close to 1.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain vanishing and exploding gradients as "many multiplications in a row".</li>
+        <li>See why sigmoid made deep networks so hard to train, and why ReLU helped.</li>
+        <li>Choose Xavier (Glorot) or He initialisation, and name two other fixes: batch norm and residual connections.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>The cricket match at Zahur Ahmed Chowdhury Stadium is over, and 20 friends sit in a long row. The person at one end whispers the final score to the next, who passes it on, and so on down the row. If each person speaks at <strong>half</strong> the volume they heard, then after 20 people the message is about <strong>one millionth</strong> as loud (0.5<sup>20</sup> ≈ 0.000001). Nobody at the far end hears anything. If each person speaks <strong>twice</strong> as loud, the last one is shouting a million times louder (2<sup>20</sup> = 1,048,576), which is just as useless.</p>
+      <p>Training a deep network sends a message like this through every layer, forwards and then backwards. The message only survives if each layer passes it on at <em>about the same volume</em>.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-dt">
+      <div class="viz-head"><h3>A real deep network, layer by layer</h3><span class="badge">Live maths</span></div>
+      <div class="viz-stage">
+        <canvas id="dt-act-canvas" aria-label="One column per layer. Each column is a histogram of what that layer's 64 neurons output for 64 random inputs: darker means more values there. A healthy network keeps a similar spread in every column; a vanishing one squeezes to a thin line, and a saturated one piles up at the top and bottom."></canvas>
+      </div>
+      <div class="viz-stage dt-sep">
+        <canvas id="dt-grad-canvas" aria-label="Bar chart on a log scale: the size of the gradient that reaches each layer on the backward pass. A blue line shows the spread of activations on the forward pass. A green band marks values within ten times of the last layer's gradient."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Activation</span>
+          <select id="dt-act" aria-label="Activation function">
+            <option value="sigmoid" selected>sigmoid</option>
+            <option value="tanh">tanh</option>
+            <option value="relu">ReLU</option>
+          </select></label>
+        <label class="control"><span class="row">Weight initialisation</span>
+          <select id="dt-init" aria-label="Weight initialisation preset">
+            <option value="small">Too small (σ = 0.01)</option>
+            <option value="xavier" selected>Xavier / Glorot</option>
+            <option value="he">He / Kaiming</option>
+            <option value="large">Too large (σ = 1)</option>
+            <option value="custom">Custom (slider)</option>
+          </select></label>
+        <label class="control"><span class="row">Weight scale σ <output id="dt-sigma-out" data-manual>0.125</output></span>
+          <input type="range" id="dt-sigma" min="0" max="16" step="1" value="7" aria-label="Weight scale sigma"></label>
+        <label class="control"><span class="row">Depth (layers) <output></output></span>
+          <input type="range" id="dt-depth" min="5" max="30" step="1" value="10"></label>
+        <div class="btn-row"><button class="btn ghost" id="dt-reroll">🎲 New random weights</button></div>
+      </div>
+      <div class="readout">
+        <span class="stat">Activation spread, last layer <b id="dt-spread">–</b></span>
+        <span class="stat">Gradient at layer 1 <b id="dt-g1">–</b></span>
+        <span class="stat"><span id="dt-gL-label">Gradient at last layer</span> <b id="dt-gL">–</b></span>
+        <span class="stat">Layer 1 vs last <b id="dt-ratio">–</b></span>
+      </div>
+      <p class="challenge" id="ch-dt"><span>Challenge: build a <strong>ReLU</strong> network with <strong>at least 20 layers</strong> where the gradient at layer 1 stays <strong>within 10×</strong> of the last layer's gradient (all bars inside the green band at the left end). Try Xavier first and see how far off it is.</span></p>
+      <figcaption>The network has 64 neurons per layer and no biases. 64 random inputs go forward, then a random "how should the output change" signal goes backward with the chain rule. Every number on this page comes from really doing those multiplications in your browser. Purple bars are within 10× of the last layer's gradient (the green band); orange bars are further away.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Going forward, each layer multiplies.</strong> A neuron adds up 64 inputs, each times a random weight. If the weights are typically σ in size, the total comes out roughly σ × √64 = 8σ times the size of the inputs. So 8σ is the layer's <em>volume knob</em>. Stack 20 layers and you multiply by that knob 20 times.</li>
+      <li><strong>Going backward, it multiplies again.</strong> <span class="term" data-def="Working out how much each weight should change by passing the error backwards through the network, layer by layer, with the chain rule.">Backpropagation</span> sends the error signal back through the same weights, and also multiplies it by each activation's <em>slope</em>. The <span class="term" data-def="How much the loss would change if a value changed slightly. Its size tells a layer how strongly to update its weights.">gradient</span> a layer receives decides how much that layer learns.</li>
+      <li><strong>Knob below 1: vanishing gradients.</strong> The signal shrinks layer after layer. Early layers get a <span class="term" data-def="When the gradient gets smaller and smaller as it travels back through the layers, so the early layers barely learn.">vanishing gradient</span> of almost nothing and barely learn, even though they're the ones that see the raw data.</li>
+      <li><strong>Knob above 1: exploding gradients.</strong> The signal grows layer after layer. An <span class="term" data-def="When the gradient gets bigger and bigger as it travels back through the layers, so updates become huge and training blows up.">exploding gradient</span> makes the updates gigantic, training jumps all over the place, and numbers can overflow to "NaN".</li>
+      <li><strong>Sigmoid makes it worse.</strong> Sigmoid's slope is never more than 0.25, so with ordinary weights every layer cuts the gradient to a quarter or less. Big inputs push sigmoid and tanh into their flat ends, where the slope is almost 0. That's called <span class="term" data-def="When a sigmoid or tanh neuron's input is so big that its output is stuck near the flat top or bottom of the curve, so its slope (and gradient) is nearly zero.">saturation</span>. Pick tanh with "too large" and watch the histograms pile up at −1 and +1.</li>
+      <li><strong>The fix: set the knob to 1 at the start.</strong> Choose the random weights' size from the layer width. <span class="term" data-def="Xavier (Glorot) initialisation: random weights with variance 2/(fan_in + fan_out), which is 1/n for square layers. Keeps signals steady for tanh-like activations.">Xavier (Glorot) initialisation</span> uses σ = √(1/n), which suits tanh. ReLU throws away the negative half of every signal, so <span class="term" data-def="He (Kaiming) initialisation: random weights with variance 2/fan_in. The extra ×2 makes up for ReLU zeroing half of the signal.">He initialisation</span> doubles the variance: σ = √(2/n).</li>
+      <li><strong>Other fixes.</strong> <span class="term" data-def="Re-centring and re-scaling each layer's values over a mini-batch, so every layer sees inputs of a steady size during training.">Batch normalisation</span> re-scales each layer's values during training so they can't drift too big or too small. <span class="term" data-def="A shortcut that adds a block's input straight to its output (x + F(x)), giving the gradient a direct path backwards.">Residual (skip) connections</span> give the gradient a shortcut past the layers. You'll see them in <a href="cnn-architectures.html">ResNet</a>, where they let networks reach 152 layers.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: the volume knob for 64-wide layers</h3>
+      <p>For a plain layer with 64 inputs, the knob is 8σ. Here's what 10 layers do to a signal of size 1:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Weight size σ</th><th>Knob per layer</th><th>After 10 layers</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td>0.01 (too small)</td><td>8 × 0.01 = 0.08</td><td>0.08<sup>10</sup> ≈ 0.000 000 000 011</td><td>vanishes</td></tr>
+          <tr><td>1 (too large)</td><td>8 × 1 = 8</td><td>8<sup>10</sup> ≈ 1,073,741,824</td><td>explodes</td></tr>
+          <tr><td>1/8 = 0.125 (Xavier)</td><td>8 × 0.125 = 1</td><td>1<sup>10</sup> = 1</td><td>steady ✓</td></tr>
+        </tbody>
+      </table></div>
+      <p>ReLU zeroes the negative half of every signal, so it keeps only half the "energy" at each layer. The knob becomes 8σ × 1/√2. With Xavier's 0.125 that's 0.707 per layer, and over 20 layers 0.707<sup>19</sup> ≈ 0.0014, so the first layer gets a gradient about <strong>700× smaller</strong> than the last. He initialisation uses σ = √2/8 ≈ 0.177, which brings the knob back to exactly 1. Try both in the simulator.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Switching to ReLU fixes vanishing gradients by itself."</strong> ReLU's slope is 1 instead of at most 0.25, which helps a lot, but the <em>weights</em> still multiply the signal at every layer. Pick ReLU, keep Xavier and set the depth to 30: the first layer's gradient comes out tens of thousands of times smaller than the last one's. You need ReLU <em>and</em> the right weight scale (He), or extra help from normalisation and skip connections.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths: keeping the variance at 1</h3>
+      <p>For a layer <var>z</var> = <var>W</var><var>h</var> with <var>n</var> inputs and independent weights of variance σ², the forward pass gives</p>
+      <div class="formula">Var(<var>z</var><sub><var>l</var></sub>) = <var>n</var> σ² · E[<var>h</var><sub><var>l</var>−1</sub>²]</div>
+      <ul>
+        <li><strong>tanh (near 0) or linear:</strong> E[<var>h</var>²] ≈ Var(<var>z</var>), so each layer multiplies the variance by <var>n</var>σ². Setting σ² = 1/<var>n</var> keeps it at 1. Glorot &amp; Bengio (2010) balance forward and backward passes with σ² = 2/(<var>n</var><sub>in</sub> + <var>n</var><sub>out</sub>), which is the same thing for square layers.</li>
+        <li><strong>ReLU:</strong> E[<var>h</var>²] = Var(<var>z</var>)/2, so the factor is <var>n</var>σ²/2. He et al. (2015) set σ² = 2/<var>n</var>.</li>
+        <li><strong>Backward:</strong> δ<sub><var>l</var></sub> = (<var>W</var><sub><var>l</var>+1</sub><sup>T</sup>δ<sub><var>l</var>+1</sub>) ⊙ <var>f</var>′(<var>z</var><sub><var>l</var></sub>), so Var(δ<sub><var>l</var></sub>) ≈ <var>n</var> σ² E[<var>f</var>′(<var>z</var>)²] · Var(δ<sub><var>l</var>+1</sub>). For ReLU E[<var>f</var>′²] = ½, which gives the same condition. For sigmoid <var>f</var>′ ≤ ¼.</li>
+      </ul>
+      <p><strong>What the bars show:</strong> the root-mean-square of δ<sub><var>l</var></sub> = ∂<var>L</var>/∂<var>z</var><sub><var>l</var></sub>, the error signal arriving at layer <var>l</var>, when the upstream gradient at the output is random 𝒩(0, 1) noise. The weight gradient is δ<sub><var>l</var></sub><var>h</var><sub><var>l</var>−1</sub><sup>T</sup>, so it also scales with the forward activations (the blue line). In real networks with biases, normalisation and a real loss, both effects show up in how fast each layer learns.</p>
+      <p><strong>History:</strong> Hochreiter described the vanishing gradient in 1991. Around 2006, deep nets were trained one layer at a time with "pre-training" to get around it. Glorot &amp; Bengio's 2010 paper explained the role of activations and initialisation, and ReLU, He initialisation, batch normalisation (2015) and ResNet (2015) made training very deep networks routine.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Every modern framework picks a sensible initialisation for you. PyTorch's <code>nn.Linear</code> starts with uniform weights in ±1/√<var>n</var>. That's why your first network usually "just trains". The very deep models behind photo apps and chatbots (GPT-3 has 96 Transformer layers) stack dozens of layers safely because they combine careful initialisation with normalisation layers and residual connections. If you ever see your loss turn into <code>nan</code> after a few steps, exploding gradients are the first suspect. People fix them with gradient clipping, a lower learning rate or better initialisation.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same experiment in PyTorch</summary>
+<pre><code>import torch, torch.nn as nn
+
+depth, width = 20, 64
+linears = [nn.Linear(width, width, bias=False) for _ in range(depth)]
+for lin in linears:
+    nn.init.kaiming_normal_(lin.weight, nonlinearity="relu")   # He: std = sqrt(2/64)
+    # nn.init.xavier_normal_(lin.weight)                       # Xavier: std = sqrt(2/(64+64))
+
+h, zs = torch.randn(64, width), []         # a batch of 64 random inputs
+for lin in linears:
+    z = lin(h); z.retain_grad(); zs.append(z)
+    h = torch.relu(z)
+
+h.backward(torch.randn_like(h))           # random upstream gradient, like this page
+for i, z in enumerate(zs, 1):
+    print(i, z.grad.pow(2).mean().sqrt().item())   # the "gradient size" bars
+
+# Fixes used in practice
+block = nn.Sequential(nn.Linear(width, width), nn.BatchNorm1d(width), nn.ReLU())
+# residual: out = x + block(x)
+torch.nn.utils.clip_grad_norm_(block.parameters(), max_norm=1.0)  # tames explosions
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>A ReLU layer has 100 inputs. What standard deviation does He initialisation give its weights?</p>
+        <div class="opts">
+          <button class="opt">0.01</button>
+          <button class="opt">0.1</button>
+          <button class="opt">about 0.141</button>
+          <button class="opt">1</button>
+        </div>
+        <p class="explain">He uses σ = √(2/n) = √(2/100) = √0.02 ≈ 0.141. Xavier would give √(1/100) = 0.1, which is a little too small for ReLU.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Each layer halves the gradient on its way back. Roughly how big is it after 10 layers?</p>
+        <div class="opts">
+          <button class="opt">1/20 of the original</button>
+          <button class="opt">about 1/1000 of the original</button>
+          <button class="opt">1/2 of the original</button>
+          <button class="opt">exactly 0</button>
+        </div>
+        <p class="explain">Halving 10 times is 0.5<sup>10</sup> = 1/1024. It's multiplication, not subtraction, so it shrinks fast but never hits exactly zero.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Why were deep sigmoid networks especially hard to train?</p>
+        <div class="opts">
+          <button class="opt">Sigmoid's slope is at most 0.25, so the gradient shrinks at every layer, and it's nearly 0 when the neuron saturates.</button>
+          <button class="opt">Sigmoid outputs can be negative.</button>
+          <button class="opt">Sigmoid is too slow for a computer to calculate.</button>
+        </div>
+        <p class="explain">Backprop multiplies by the activation's slope at every layer. A slope of 0.25 or less, repeated 10 times, gives under 0.25<sup>10</sup> ≈ 0.000001. Sigmoid outputs are always between 0 and 1, never negative.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>Which of these does <em>not</em> help with vanishing or exploding gradients?</p>
+        <div class="opts">
+          <button class="opt">He initialisation</button>
+          <button class="opt">Batch normalisation</button>
+          <button class="opt">Residual (skip) connections</button>
+          <button class="opt">Replacing every ReLU with sigmoid</button>
+        </div>
+        <p class="explain">Sigmoid's small slope makes vanishing worse. The other three are exactly the tools that made very deep networks trainable.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>Deep networks <strong>multiply</strong> the signal at every layer, forward and backward. A factor below 1 vanishes and above 1 explodes.</li>
+        <li>Pick the starting weight size from the layer width: <strong>Xavier σ = √(1/n)</strong> for tanh, <strong>He σ = √(2/n)</strong> for ReLU.</li>
+        <li><strong>ReLU, batch norm and residual connections</strong> are what made 100+ layer networks trainable.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
