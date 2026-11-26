@@ -1,7 +1,7 @@
 /* Landing page only. Loaded after style.css. */
 
-body[data-page="landing"] { --ml: #0f8a7e; --dl: #6d4fd6; overflow-x: clip; }
-:root[data-theme="dark"] body[data-page="landing"] { --ml: #2cc2b2; --dl: #a48bff; }
+body[data-page="landing"] { --ml: #0f8a7e; --dl: #6d4fd6; --arch: #c43d6b; overflow-x: clip; }
+:root[data-theme="dark"] body[data-page="landing"] { --ml: #2cc2b2; --dl: #a48bff; --arch: #ff7aa6; }
 
 /* ---------- hero ---------- */
 .hero-x {

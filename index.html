@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LearnAI · Learn Machine Learning & Deep Learning by playing with it</title>
-  <meta name="description" content="Two free, interactive courses for beginners: Machine Learning and Deep Learning. Plain words, everyday examples, and 20 live visuals you can drag, click and train. No sign-up and no maths background needed.">
+  <title>LearnAI · Learn Machine Learning, Deep Learning & AI architectures by playing with it</title>
+  <meta name="description" content="Three free, interactive courses for beginners: Machine Learning, Deep Learning, and the architectures inside ANNs, CNNs and Transformers. Plain words, everyday examples, and 33 live playgrounds you can drag, click and train. No sign-up and no maths background needed.">
   <meta name="theme-color" content="#0f8a7e">
   <!-- social preview (Facebook, LinkedIn, X, WhatsApp) -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="LearnAI: learn ML & Deep Learning by playing with it">
-  <meta property="og:description" content="20 interactive lessons, from your first line fit to how attention works. Free, no sign-up, works offline.">
+  <meta property="og:title" content="LearnAI: learn ML, Deep Learning & Transformers by playing with it">
+  <meta property="og:description" content="33 interactive lessons, from your first line fit to how a Transformer and GPT work inside. Free, no sign-up, works offline.">
   <meta property="og:url" content="https://arafatsheikh098.github.io/learnai/">
   <meta property="og:image" content="https://arafatsheikh098.github.io/learnai/assets/img/og.png">
   <meta property="og:image:width" content="1200">
@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="assets/css/landing.css">
   <script src="ml/manifest.js"></script>
   <script src="dl/manifest.js"></script>
+  <script src="arch/manifest.js"></script>
   <script src="assets/js/core.js"></script>
   <script src="assets/js/landing.js" defer></script>
 </head>
@@ -30,10 +31,10 @@
     <div>
       <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Free · no sign-up · works offline</p>
       <h1>Learn AI by <span class="grad">playing</span> with it.</h1>
-      <p class="lead">Two short courses on <strong>Machine Learning</strong> and <strong>Deep Learning</strong>. They're written in plain words, built on everyday examples, and every idea comes with a live visual you can drag, click and train yourself.</p>
+      <p class="lead">Three short courses: <strong>Machine Learning</strong>, <strong>Deep Learning</strong>, and the <strong>architectures</strong> inside ANNs, CNNs and Transformers. They're written in plain words, built on everyday examples, and every idea comes with a live visual you can drag, click and train yourself.</p>
       <div class="cta-row">
         <a class="cta primary" href="ml/what-is-ml.html">Start lesson 1 →</a>
-        <a class="cta secondary" href="#playgrounds">See all 20 playgrounds</a>
+        <a class="cta secondary" href="#playgrounds">See all 33 playgrounds</a>
       </div>
       <p class="cta-note">Already know the basics? <a href="dl/index.html">Jump to Deep Learning</a>.</p>
     </div>
@@ -56,21 +57,22 @@
 
   <!-- ===== stats ===== -->
   <section class="stats" aria-label="What's inside">
-    <div><b>20</b><span>bite-size lessons</span></div>
-    <div><b>39</b><span>interactive visuals</span></div>
-    <div><b>73</b><span>quiz questions, each explained</span></div>
-    <div><b>126</b><span>glossary terms in plain words</span></div>
+    <div><b>33</b><span>bite-size lessons in 3 courses</span></div>
+    <div><b>65</b><span>interactive visuals</span></div>
+    <div><b>125</b><span>quiz questions, each explained</span></div>
+    <div><b>203</b><span>glossary terms in plain words</span></div>
     <div><b>0 ৳</b><span>free, forever, no account</span></div>
   </section>
 
   <!-- ===== gallery ===== -->
   <section class="section reveal" id="playgrounds">
     <h2>Every lesson is a playground</h2>
-    <p class="sub">You won't find walls of formulas here. Each lesson is built around something you can poke at: fit a rickshaw-fare line, catch bKash fraud, draw a Bangla digit for a CNN, or watch attention link "he" back to "driver".</p>
+    <p class="sub">You won't find walls of formulas here. Each lesson is built around something you can poke at: fit a rickshaw-fare line, catch bKash fraud, draw a Bangla digit for a CNN, or watch attention link "he" back to "driver", or step through a Transformer block number by number.</p>
     <div class="tabs" role="tablist" aria-label="Filter lessons">
-      <button type="button" role="tab" data-filter="all" aria-selected="true">All 20</button>
+      <button type="button" role="tab" data-filter="all" aria-selected="true">All 33</button>
       <button type="button" role="tab" data-filter="ml" aria-selected="false">📈 <span class="long">Machine Learning</span><span class="short">ML</span></button>
       <button type="button" role="tab" data-filter="dl" aria-selected="false">🧠 <span class="long">Deep Learning</span><span class="short">DL</span></button>
+      <button type="button" role="tab" data-filter="arch" aria-selected="false">🏗️ <span class="long">Architectures</span><span class="short">Arch</span></button>
     </div>
     <div class="gallery" id="gallery"></div>
   </section>
@@ -91,8 +93,8 @@
 
   <!-- ===== courses ===== -->
   <section class="section reveal">
-    <h2>Two courses, one path</h2>
-    <p class="sub">Start with Machine Learning. Deep Learning builds on it, because neural networks are just machine learning with many layers.</p>
+    <h2>Three courses, one path</h2>
+    <p class="sub">Start with Machine Learning. Deep Learning builds on it, because neural networks are just machine learning with many layers. Then Architectures opens up the real models: MLPs, CNNs like ResNet, and Transformers like GPT.</p>
     <div class="cards" id="courses" aria-label="Courses"></div>
   </section>
 
