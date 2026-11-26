@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tokens &amp; Embeddings · Architectures · LearnAI</title>
+  <meta name="description" content="Train a real BPE tokenizer in your browser on English and Bangla text, watch words split into tokens, see why Bangla often costs more tokens, and explore an embedding map where king − man + woman ≈ queen.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔤</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .tok-row { padding: 10px 16px 4px; }
+    .tok-row .tok-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: .82rem; color: var(--ink-2); margin-bottom: 6px; }
+    .tok-row .tok-head b { font-family: var(--mono); font-weight: 600; color: var(--ink); }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; min-height: 34px; }
+    .tok {
+      font: 600 .95rem/1.2 var(--font); padding: 4px 7px; border-radius: 7px; cursor: pointer;
+      border: 1px solid transparent; color: var(--ink); background: var(--surface-2);
+    }
+    .tok.c1 { background: color-mix(in srgb, var(--c1) 20%, var(--surface)); }
+    .tok.c2 { background: color-mix(in srgb, var(--c2) 20%, var(--surface)); }
+    .tok.c3 { background: color-mix(in srgb, var(--c3) 20%, var(--surface)); }
+    .tok.c4 { background: color-mix(in srgb, var(--c4) 20%, var(--surface)); }
+    .tok.c5 { background: color-mix(in srgb, var(--c5) 26%, var(--surface)); }
+    .tok.fresh { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+    .tok.unseen { border: 1px dashed var(--bad); background: var(--surface); }
+    .tok.picked { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .tok .mk { color: var(--muted); font-weight: 400; margin-right: 1px; }
+    .tok-input { width: 100%; font: inherit; font-size: .92rem; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+    .newest { font-family: var(--mono); font-size: .82rem; color: var(--ink-2); word-break: break-word; }
+    .lookup { padding: 10px 16px; border-top: 1px solid var(--line); font-size: .86rem; color: var(--ink-2); word-break: break-word; }
+    .eq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+    .eq-row select { min-width: 0; max-width: 31%; }
+    .emb-table td, .emb-table th { font-family: var(--mono); font-size: .8rem; padding: 5px 8px; white-space: nowrap; }
+    .emb-table tr.hit td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/tokens-embeddings.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="tokens-embeddings">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Tokens &amp; Embeddings</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A Transformer can't read letters, so text is first chopped into common pieces called tokens, each token gets an ID number, and each ID picks out a row of numbers (its embedding) from a big learned table.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Train a byte-pair encoding (BPE) tokenizer step by step and explain what each merge does.</li>
+        <li>Explain why a Bangla sentence often costs more tokens than the same sentence in English.</li>
+        <li>Describe the embedding table (vocab × d_model) and why similar words end up close together.</li>
+      </ul>
+    </div>
+
+    <p>In <a href="../dl/rnn.html">RNNs</a> and <a href="../dl/attention.html">Attention</a> we kept saying "each word becomes a list of numbers". This lesson opens that box. It is the very first block of every Transformer, including GPT, BERT and the Vision Transformer at the end of this track.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Picture the boy at a busy tea stall near Chattogram station, scribbling orders in his notebook. On day one he writes every order letter by letter: <em>d-u-d-h c-h-a</em>. By day three he's tired, so he invents shorthand for the things he writes most: first "ch", then "cha", then one squiggle for the whole of "dudh cha" (milk tea).</p>
+      <p>Rare orders, like "lemon ginger tea with no sugar", still get spelled out piece by piece. Common orders get one quick symbol. That's exactly how modern tokenizers are built. And if the boy only ever served English-speaking customers, his shorthand would be useless for Bangla orders, which is the unfairness you'll discover below.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-bpe">
+      <div class="viz-head"><h3>A real BPE tokenizer, learning as you click</h3><span class="badge">Interactive</span></div>
+      <div class="controls" style="border-top:0;border-bottom:1px solid var(--line)">
+        <label class="control" style="min-width:220px"><span class="row">Train the tokenizer on</span>
+          <select id="bpe-corpus" aria-label="Training text">
+            <option value="en">English text (24 sentences)</option>
+            <option value="bn">Bangla text (22 sentences)</option>
+            <option value="mix">Mixed: mostly English, some Bangla</option>
+          </select></label>
+        <label class="control"><span class="row">Merges learned <output data-digits="0"></output></span>
+          <input type="range" id="bpe-k" min="0" max="120" step="1" value="0" aria-label="Number of merges learned"></label>
+        <div class="btn-row">
+          <button class="btn" id="bpe-one">Merge once ▸</button>
+          <button class="btn ghost" id="bpe-ten">Merge ×10</button>
+          <button class="btn ghost" id="bpe-undo">Undo</button>
+          <button class="btn ghost" id="bpe-reset">Reset</button>
+        </div>
+      </div>
+      <div class="tok-row">
+        <div class="tok-head"><label for="bpe-en">English sentence</label><b id="bpe-en-n">–</b></div>
+        <input class="tok-input" id="bpe-en" type="text" maxlength="90" value="hot tea at the tea stall in chattogram" aria-label="English sentence to tokenise">
+        <div class="chips" id="bpe-en-chips" style="margin-top:8px" aria-live="polite"></div>
+      </div>
+      <div class="tok-row" style="padding-bottom:12px">
+        <div class="tok-head"><label for="bpe-bn">Bangla sentence (same meaning)</label><b id="bpe-bn-n">–</b></div>
+        <input class="tok-input" id="bpe-bn" type="text" maxlength="90" value="চট্টগ্রামের চায়ের দোকানে গরম চা" aria-label="Bangla sentence to tokenise" lang="bn">
+        <div class="chips" id="bpe-bn-chips" style="margin-top:8px" lang="bn" aria-live="polite"></div>
+      </div>
+      <div class="viz-stage short">
+        <canvas id="bpe-canvas" aria-label="Line chart: how many tokens each sentence needs (up the side) as the tokenizer learns more merges (along the bottom). A dashed line marks the current number of merges."></canvas>
+      </div>
+      <div class="readout">
+        <span class="stat">Merges <b id="bpe-merges">0</b></span>
+        <span class="stat">Vocabulary size <b id="bpe-vocab">–</b></span>
+        <span class="stat">Newest merge <b id="bpe-last">–</b></span>
+        <span class="stat" id="bpe-ratio-stat">Bangla ÷ English tokens <b id="bpe-ratio">–</b></span>
+      </div>
+      <div class="lookup"><strong>Newest vocabulary entries:</strong> <span class="newest" id="bpe-newest">–</span></div>
+      <div class="lookup" id="bpe-lookup">Click any token chip to look up its ID and its row in the embedding table.</div>
+      <p class="challenge" id="ch-bpe"><span>Challenge: press <em>Merge ×10</em> a few times with the English corpus and Bangla quickly becomes the expensive language. Now make the <strong>Bangla sentence need no more tokens than the English one</strong>, using at least 15 merges. (Hint: the tokenizer can only learn shortcuts for text it was trained on.)</span></p>
+      <figcaption>This is real BPE, running in your browser on the small corpus built into this page. <strong>▁</strong> marks the start of a word. The outlined chip is the newest merge. A dashed red chip is a character the tokenizer never saw in training. Try the mixed corpus: with 120 merges English needs 9 tokens, but Bangla still needs 20.</figcaption>
+    </figure>
+
+    <figure class="viz" id="viz-emb">
+      <div class="viz-head"><h3>An embedding map: meaning as position</h3><span class="badge">Illustrative</span></div>
+      <div class="controls" style="border-top:0;border-bottom:1px solid var(--line)">
+        <div class="eq-row" aria-label="Vector arithmetic">
+          <select id="emb-a" aria-label="First word"></select> −
+          <select id="emb-b" aria-label="Word to subtract"></select> +
+          <select id="emb-c" aria-label="Word to add"></select>
+        </div>
+        <div class="btn-row" id="emb-presets">
+          <button class="btn ghost" data-eq="king,man,woman">king − man + woman</button>
+          <button class="btn ghost" data-eq="Dhaka,Bangladesh,India">Dhaka − Bangladesh + India</button>
+          <button class="btn ghost" data-eq="Tokyo,Japan,Nepal">Tokyo − Japan + Nepal</button>
+        </div>
+      </div>
+      <div class="viz-stage tall">
+        <canvas id="emb-canvas" aria-label="A 2D map of about 35 words. Similar words sit in clusters: people, countries and capitals, food, weather, transport and sport. A purple arrow shows the first word minus the second, the same arrow is drawn again from the third word, and a yellow star marks where the answer lands."></canvas>
+        <span class="viz-hint">Tap a word to see its neighbours</span>
+      </div>
+      <div class="readout">
+        <span class="stat">Sum <b id="emb-eq">–</b></span>
+        <span class="stat good">Nearest word <b id="emb-ans">–</b></span>
+        <span class="stat">Runner-up <b id="emb-next">–</b></span>
+      </div>
+      <div class="readout">
+        <span class="stat">Tapped <b id="emb-pick">–</b></span>
+        <span class="stat">3 nearest <b id="emb-nn">–</b></span>
+      </div>
+      <p class="challenge" id="ch-emb"><span>Challenge: build your <strong>own</strong> equation (not one of the three buttons) whose nearest answer is <strong>girl</strong>. (Hint: which arrow turns "man" into "woman"?)</span></p>
+      <figcaption><strong>These 2D positions are hand-placed for illustration</strong>, arranged the way trained models tend to organise words. Real embeddings have hundreds of dimensions and are learned from billions of words, and their analogies are only roughly right. As in word2vec, the three input words are left out when we look for the nearest answer.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Start with characters.</strong> Split the training text into words, and each word into single characters. Every character becomes the first entry of the <span class="term" data-def="The fixed list of all tokens a model knows. Each one gets an ID number, its position in the list.">vocabulary</span>.</li>
+      <li><strong>Count the neighbours.</strong> Find the pair of neighbouring pieces that appears most often in the whole corpus, for example "t" followed by "h".</li>
+      <li><strong>Merge it.</strong> Glue that pair into one new piece, "th", add it to the vocabulary, and rewrite the corpus with it. That's one <span class="term" data-def="Byte-pair encoding: build a vocabulary by repeatedly merging the most frequent neighbouring pair of pieces. Common words end up as one token, rare words as several.">BPE</span> merge.</li>
+      <li><strong>Repeat thousands of times.</strong> Pieces grow into syllables, then whole common words like "▁tea". Real tokenizers stop at a chosen vocabulary size: GPT-2 has 50,257 <span class="term" data-def="One piece of text the model reads as a unit: a word, part of a word, a single character or a byte.">tokens</span>.</li>
+      <li><strong>Tokens become IDs.</strong> To read new text, apply the learned merges in the same order, then replace each token with its ID, its row number in the vocabulary. The model only ever sees these whole numbers.</li>
+      <li><strong>IDs pick rows from a table.</strong> The <span class="term" data-def="A learned table with one row per token. Looking up a token's ID returns its row: a vector of d_model numbers.">embedding table</span> has one row per token and d_model columns: shape <strong>(vocab × d_model)</strong>. Token ID 7 simply grabs row 7. That row, the token's <span class="term" data-def="The list of numbers (vector) that represents a token. Tokens used in similar ways end up with similar vectors.">embedding</span>, is what flows into the Transformer.</li>
+      <li><strong>Training arranges the table.</strong> The rows start as random numbers. While the model learns to predict text, words used in similar ways get nudged towards similar rows. That's why "cha" ends up near "coffee" on the map above.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: three merges by hand</h3>
+      <p>A tiny corpus: <strong>tea</strong> (5 times), <strong>team</strong> (2 times), <strong>ten</strong> (3 times). Start from letters: t, e, a, m, n.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Step</th><th>Pair counts</th><th>Merge</th><th>Corpus afterwards</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>t·e 10, e·a 7, e·n 3, a·m 2</td><td><strong>t + e → te</strong></td><td>te·a ×5, te·a·m ×2, te·n ×3</td></tr>
+          <tr><td>2</td><td>te·a 7, te·n 3, a·m 2</td><td><strong>te + a → tea</strong></td><td>tea ×5, tea·m ×2, te·n ×3</td></tr>
+          <tr><td>3</td><td>te·n 3, tea·m 2</td><td><strong>te + n → ten</strong></td><td>tea ×5, tea·m ×2, ten ×3</td></tr>
+        </tbody>
+      </table></div>
+      <p>The vocabulary is now 5 letters + 3 merges = <strong>8 tokens</strong>. "tea" and "ten" are one token each, and "team" is two: <code>tea</code> + <code>m</code>.</p>
+      <p><strong>The lookup table.</strong> Say the IDs are t=0, e=1, a=2, m=3, n=4, te=5, tea=6, ten=7, and d_model = 4. The embedding table is <strong>8 × 4</strong>. "team" → IDs [6, 3] → rows 6 and 3:</p>
+      <div class="table-wrap"><table class="emb-table">
+        <thead><tr><th>ID</th><th>token</th><th>dim 1</th><th>dim 2</th><th>dim 3</th><th>dim 4</th></tr></thead>
+        <tbody>
+          <tr><td>2</td><td>a</td><td>0.12</td><td>−0.40</td><td>0.05</td><td>0.33</td></tr>
+          <tr class="hit"><td>3</td><td>m</td><td>−0.21</td><td>0.17</td><td>0.48</td><td>−0.09</td></tr>
+          <tr><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
+          <tr class="hit"><td>6</td><td>tea</td><td>0.56</td><td>0.02</td><td>−0.31</td><td>0.27</td></tr>
+          <tr><td>7</td><td>ten</td><td>−0.07</td><td>0.44</td><td>0.19</td><td>−0.52</td></tr>
+        </tbody>
+      </table></div>
+      <p>So "team" enters the model as a <strong>2 × 4</strong> block of numbers (2 tokens, 4 numbers each). The values here are made up; in a real model they are learned. GPT-2's table is <strong>50,257 × 768 = 38,597,376</strong> numbers, about 31% of its 124 million parameters.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"One token is one word."</strong> Not quite. Common words are one token, but rare words, names and many non-English words are split into several. A popular rule of thumb for English is about 4 characters per token, so 100 tokens is roughly 75 words. Bangla usually needs noticeably more tokens for the same meaning.</p>
+    </div>
+
+    <div class="callout tip"><span class="label">Why Bangla costs more tokens</span>
+      <p>Two simple reasons. <strong>1. Less training text.</strong> Tokenizers are trained mostly on English web text, so they learn thousands of English shortcuts and far fewer Bangla ones. You saw this with the mixed corpus. <strong>2. More characters underneath.</strong> A Bangla letter you see, like "ক্ষ" or "গ্রা", is often built from 2 to 4 Unicode characters glued together (consonants, a hasanta ্ and vowel signs). In the bytes computers store (UTF-8), every Bangla character takes 3 bytes, while an English letter takes 1. More tokens means paying more, waiting longer, and fitting less into a chatbot's memory.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p><strong>BPE training.</strong> Given word counts <var>c</var>(<var>w</var>) with each word split into symbols, repeat: pick the pair (<var>a</var>, <var>b</var>) maximising Σ<sub><var>w</var></sub> <var>c</var>(<var>w</var>) · #(<var>a</var>,<var>b</var> in <var>w</var>), and replace every <var>a b</var> with the new symbol <var>ab</var>. Encoding new text applies the merges in learned order (GPT-2 does this by "lowest rank first"). BPE began as a data-compression trick and was adapted for subword translation units by Sennrich et al. (2016). GPT-2 runs it on <strong>bytes</strong>, so its 256 base symbols can spell any text and nothing is ever "unknown".</p>
+      <p><strong>Lookup = one-hot × table.</strong> If token <var>t</var> is the one-hot row vector <var>o</var><sub><var>t</var></sub> (length <var>V</var>) and <var>E</var> is the <var>V</var> × <var>d</var><sub>model</sub> table, then</p>
+      <div class="formula"><var>x</var><sub><var>t</var></sub> = <var>o</var><sub><var>t</var></sub> <var>E</var> = row <var>t</var> of <var>E</var></div>
+      <p>Frameworks skip the multiplication and just index the row, but this view shows that <var>E</var> is an ordinary learnable weight matrix, trained by backpropagation like any other. Many models (including GPT-2) reuse the same <var>E</var>, transposed, as the final output layer that scores every token: this is called <em>weight tying</em>.</p>
+      <p><strong>Similarity.</strong> Closeness is usually measured with cosine similarity: cos(<var>u</var>, <var>v</var>) = <var>u</var>·<var>v</var> / (‖<var>u</var>‖ ‖<var>v</var>‖). The famous analogy result (king − man + woman ≈ queen) comes from word2vec (Mikolov et al., 2013). It works because consistent relationships, like "female version of", end up as roughly parallel directions in the space. Transformer token embeddings are then mixed with context by attention, so the same token gets a different vector in "river bank" and "bank account" after the first layer.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Chatbot limits and prices are counted in tokens, not words. When you paste a long Bangla message into a chatbot, it uses up more of the "context window" than the same message in English. This is one reason researchers in Bangladesh and India build tokenizers trained on lots of Bangla text, such as the one inside BanglaBERT. The same lookup idea also powers recommendations: songs, products and even bKash merchants can be given embeddings so that similar ones sit close together.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+# 1) Tokenise: text -> list of integer IDs (GPT-2's byte-level BPE via tiktoken)
+import tiktoken
+enc = tiktoken.get_encoding("gpt2")
+ids = enc.encode("hot tea at the tea stall in chattogram")
+print(len(ids), [enc.decode([i]) for i in ids])      # see how it was split
+print(len(enc.encode("চট্টগ্রামের চায়ের দোকানে গরম চা")))  # usually many more
+
+# 2) Embed: IDs -> vectors, with a learnable (vocab x d_model) table
+vocab_size, d_model = enc.n_vocab, 768                 # 50257 x 768 for GPT-2
+emb = nn.Embedding(vocab_size, d_model)
+x = emb(torch.tensor([ids]))                           # shape (1, n_tokens, 768)
+print(x.shape, emb.weight.numel())                     # 38,597,376 numbers in the table
+
+# 3) Similar meaning -> similar direction (only meaningful after training!)
+cos = nn.functional.cosine_similarity
+print(cos(x[0, 0], x[0, 1], dim=0))
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>What does one step ("one merge") of BPE training do?</p>
+        <div class="opts">
+          <button class="opt">Deletes the rarest word from the corpus.</button>
+          <button class="opt">Splits every word into single letters.</button>
+          <button class="opt">Glues the most frequent neighbouring pair of pieces into one new token.</button>
+          <button class="opt">Sorts the vocabulary alphabetically.</button>
+        </div>
+        <p class="explain">Each merge finds the most common neighbouring pair (like "t"+"h"), makes it a new vocabulary entry, and rewrites the corpus with it. Splitting into letters is only the starting point.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>A model has a vocabulary of 32,000 tokens and d_model = 512. What is the shape of its embedding table?</p>
+        <div class="opts">
+          <button class="opt">512 × 512</button>
+          <button class="opt">32,000 × 512</button>
+          <button class="opt">512 × 1</button>
+          <button class="opt">One row per word in the sentence</button>
+        </div>
+        <p class="explain">One row per token in the vocabulary, one column per dimension: vocab × d_model = 32,000 × 512. A sentence of n tokens then becomes an n × 512 block, made by picking n of those rows.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Why does a tokenizer trained mostly on English text split Bangla into many small pieces?</p>
+        <div class="opts">
+          <button class="opt">It learned few Bangla merges, because it saw little Bangla, so Bangla words stay broken into characters.</button>
+          <button class="opt">Bangla words are always longer than English words.</button>
+          <button class="opt">Transformers can't process Bangla at all.</button>
+        </div>
+        <p class="explain">Merges are learned from frequency. Little Bangla in the training text means few Bangla shortcuts. (Bangla's multi-part letters and 3-byte UTF-8 characters add to it.) Train on Bangla, as you did in the challenge, and the gap closes.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>On the (illustrative) map, Dhaka − Bangladesh + India lands near Delhi. What does the arrow from "Bangladesh" to "Dhaka" represent?</p>
+        <div class="opts">
+          <button class="opt">The distance between the two cities in kilometres.</button>
+          <button class="opt">Alphabetical order.</button>
+          <button class="opt">The token IDs of the two words.</button>
+          <button class="opt">A direction that roughly means "the capital of".</button>
+        </div>
+        <p class="explain">In a good embedding space, consistent relationships become consistent directions. Adding the "capital of" arrow to India lands near India's capital. It's about meaning, not geography or IDs.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Tokens</strong> are frequent pieces of text learned by BPE: common words get one token, rare words get split.</li>
+        <li>Each token has an <strong>ID</strong>, and the ID picks one row of the <strong>embedding table (vocab × d_model)</strong>.</li>
+        <li>Training places similar tokens close together, so <strong>directions can carry meaning</strong>.</li>
+        <li>Tokenizers favour the languages they were trained on, which is why <strong>Bangla often costs more tokens</strong>.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

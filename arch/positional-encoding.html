@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Positional Encoding · Architectures · LearnAI</title>
+  <meta name="description" content="Why a Transformer can't tell 'dog bites man' from 'man bites dog' on its own, and how sine and cosine waves, like clock hands turning at different speeds, give every position a unique fingerprint.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .chk { flex: 0 0 auto; min-width: 0; flex-direction: row; align-items: center; gap: 8px; }
+    #clock-canvas { height: 270px; }
+    @media (max-width: 520px) { #clock-canvas { height: 420px; } }
+    .pe-legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 16px; font-size: .8rem; color: var(--ink-2); border-top: 1px solid var(--line); }
+    .pe-legend i { display: inline-block; width: 28px; height: 10px; border-radius: 3px; vertical-align: middle; margin-right: 5px; }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/positional-encoding.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="positional-encoding">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Positional Encoding</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Attention looks at all the words at once, so on its own it can't tell "dog bites man" from "man bites dog". We fix that by adding a unique wave pattern for each position to every word's embedding.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Show why self-attention without position information treats a sentence as a shuffled bag of words.</li>
+        <li>Read the sinusoidal positional-encoding heatmap and explain fast and slow waves.</li>
+        <li>Explain the "clock hands" idea, and name the two popular alternatives: learned positions and RoPE.</li>
+      </ul>
+    </div>
+
+    <p>In the <a href="tokens-embeddings.html">last lesson</a> every token became a row of numbers. But notice that the row for "dog" is the same whether "dog" is the first word or the last. An <a href="../dl/rnn.html">RNN</a> got order for free, because it read words one by one. <a href="../dl/attention.html">Attention</a> reads them all at once, and that speed comes at a price.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Look at the big clock at Chattogram railway station. The <strong>second hand</strong> races round, but on its own it can't tell 10:15:05 from 10:16:05. The <strong>minute hand</strong> is slower, and the <strong>hour hand</strong> slower still. Read <em>all</em> the hands together and every moment of the day gets its own unique look.</p>
+      <p>Positional encoding gives each word position a set of clock hands. Some turn fast, some turn slowly. Together they stamp each position with a unique "time", which is added to the word so the model knows where it sits.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-bag">
+      <div class="viz-head"><h3>First, the problem: dog bites man</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="bag-canvas" style="height:300px" aria-label="Two sentences with the same three words in different orders. Each word is a card with four coloured bars showing its input numbers. With positions off, the same word has identical bars in both sentences."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control" style="min-width:220px"><span class="row">Sentence pair</span>
+          <select id="bag-pair" aria-label="Sentence pair">
+            <option value="dog">dog bites man · man bites dog</option>
+            <option value="cricket">Bangladesh beat India · India beat Bangladesh</option>
+          </select></label>
+        <label class="control chk"><input type="checkbox" id="bag-pe"> <span>Add positional encoding</span></label>
+      </div>
+      <div class="readout">
+        <span class="stat" id="bag-same-stat">Set of inputs <b id="bag-same">–</b></span>
+        <span class="stat">Attention output for "<span id="bag-word">dog</span>": gap between A and B <b id="bag-gap">–</b></span>
+        <span class="stat">Can the model tell them apart? <b id="bag-verdict">–</b></span>
+      </div>
+      <p class="challenge" id="ch-bag"><span>Challenge: pick the cricket headline with positions <strong>off</strong> and see that the model gets identical inputs, as if both teams won. Then switch positions <strong>on</strong> so it can finally tell who beat whom.</span></p>
+      <figcaption>The word vectors are tiny hand-made examples, but the effect is real for any self-attention layer: with no position information, reordering the words just reorders the outputs. The highlighted word gets exactly the same result in both sentences (a gap of 0).</figcaption>
+    </figure>
+
+    <figure class="viz" id="viz-heat">
+      <div class="viz-head"><h3>The sinusoidal positional encoding, cell by cell</h3><span class="badge">Real formula</span></div>
+      <div class="viz-stage tall">
+        <canvas id="pe-heat" aria-label="Heatmap of positional encodings. Each row is one position, each column one dimension. Orange is +1, blue is −1. Left columns change fast from row to row, right columns change slowly."></canvas>
+      </div>
+      <div class="pe-legend"><span><i style="background:var(--c1)"></i>−1</span><span><i style="background:var(--surface-2);border:1px solid var(--line)"></i>0</span><span><i style="background:var(--c2)"></i>+1</span><span style="margin-left:auto;color:var(--muted)">Click a row to pin it · hover or tap another to compare</span></div>
+      <div class="viz-stage short">
+        <canvas id="pe-wave" aria-label="Bar chart of the encoding values for the hovered position, one bar per dimension, with dots for the pinned position."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">d_model (dimensions) <output></output></span>
+          <input type="range" id="pe-d" min="4" max="128" step="4" value="64"></label>
+        <label class="control"><span class="row">Positions shown <output></output></span>
+          <input type="range" id="pe-n" min="5" max="100" step="1" value="60"></label>
+        <div class="btn-row"><button class="btn ghost" id="pe-clear">Clear pin</button></div>
+      </div>
+      <div class="readout">
+        <span class="stat">Pinned <b id="pe-pin">–</b></span>
+        <span class="stat">Compared <b id="pe-hover">–</b></span>
+        <span class="stat">Difference, fastest pair (dims 0–1) <b id="pe-fast">–</b></span>
+        <span class="stat">Difference, whole row <b id="pe-all">–</b></span>
+      </div>
+      <div class="readout"><span class="stat">Values <b id="pe-vals">–</b></span></div>
+      <p class="challenge" id="ch-heat"><span>Challenge: find two positions where the <strong>fastest wave is fooled</strong> (dims 0–1 differ by less than 0.1) but the <strong>whole row still tells them apart</strong> (difference above 0.5). Hint: the fastest wave repeats about every 6.28 positions, so try pinning 0 and checking rows in the 40s.</span></p>
+      <figcaption>Each row is the encoding vector for one position. It is added to the word's embedding, so it has the same length, d_model. Columns come in sin/cos pairs, and every pair to the right turns more slowly. No two rows are the same.</figcaption>
+    </figure>
+
+    <figure class="viz" id="viz-clock">
+      <div class="viz-head"><h3>Clock hands: one hand per dimension pair (d_model = 8)</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="clock-canvas" aria-label="Four clock faces. Each solid hand shows one sine and cosine pair of the encoding for the current position: the first hand turns fastest, each next one ten times slower. Dashed grey hands show a mystery position to match."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Position <output></output></span>
+          <input type="range" id="clock-pos" min="0" max="120" step="1" value="0"></label>
+        <div class="btn-row"><button class="btn" id="clock-play">▶ Count up</button><button class="btn ghost" id="clock-mystery">New mystery position</button></div>
+      </div>
+      <div class="readout">
+        <span class="stat">Position <b id="clock-p">0</b></span>
+        <span class="stat">Encoding <b id="clock-vec">–</b></span>
+        <span class="stat" id="clock-match-stat">Matches the dashed hands? <b id="clock-match">–</b></span>
+      </div>
+      <p class="challenge" id="ch-clock"><span>Challenge: read the clocks! Move the position until all four solid hands sit exactly on the <strong>dashed mystery hands</strong>. Use the fast hand for fine tuning and the slower hands to find the right lap.</span></p>
+      <figcaption>A hand's tip is at (sin, cos) of its angle, which are exactly the two numbers in that dimension pair. With d_model = 8 the speeds are 1, 1/10, 1/100 and 1/1000 radians per position, so the hands behave like a clock where each hand is ten times slower than the one before.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Attention ignores order.</strong> Each word compares itself with every other word, but the comparison doesn't care <em>where</em> the words are. Shuffle the sentence and you get the same results, shuffled. Mathematicians call this <span class="term" data-def="Reordering the inputs simply reorders the outputs in the same way, and nothing else changes. Plain self-attention behaves like this.">permutation equivariance</span>.</li>
+      <li><strong>So we stamp each position.</strong> For position 0, 1, 2… we build a vector of d_model numbers, the <span class="term" data-def="A vector added to each token's embedding that tells the model the token's position in the sequence.">positional encoding</span>, and <em>add</em> it to the word's embedding. Now "dog at position 0" and "dog at position 2" are different inputs.</li>
+      <li><strong>Use waves, not counting numbers.</strong> Each pair of dimensions holds a sine and a cosine of the position, so every value stays between −1 and +1 however long the text is.</li>
+      <li><strong>Fast and slow waves.</strong> The first pair turns fast (a full turn every ~6 positions), and each later pair turns more slowly, up to waves that take tens of thousands of positions. Fast waves tell neighbours apart. Slow waves tell near from far.</li>
+      <li><strong>Together they're unique.</strong> Like clock hands, no two positions get the same combination, and positions close together get similar patterns, which helps the model learn "the word just before me".</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: d_model = 4</h3>
+      <p>With d = 4 there are two pairs (i = 0 and i = 1). The divisor is 10000<sup>2i/4</sup>: that's 1 for the first pair and 10000<sup>0.5</sup> = 100 for the second. So the encoding is <strong>[sin(pos), cos(pos), sin(pos/100), cos(pos/100)]</strong> (angles in radians).</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>pos</th><th>dim 0: sin(pos)</th><th>dim 1: cos(pos)</th><th>dim 2: sin(pos/100)</th><th>dim 3: cos(pos/100)</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>0.0000</td><td>1.0000</td><td>0.0000</td><td>1.0000</td></tr>
+          <tr><td>1</td><td>0.8415</td><td>0.5403</td><td>0.0100</td><td>1.0000</td></tr>
+          <tr><td>2</td><td>0.9093</td><td>−0.4161</td><td>0.0200</td><td>0.9998</td></tr>
+          <tr><td>3</td><td>0.1411</td><td>−0.9900</td><td>0.0300</td><td>0.9996</td></tr>
+        </tbody>
+      </table></div>
+      <p>The first two columns jump around (fast hand). The last two barely move (slow hand). If the word "cha" has the embedding [0.2, −0.1, 0.5, 0.3] and sits at position 1, the model receives <strong>[0.2 + 0.8415, −0.1 + 0.5403, 0.5 + 0.0100, 0.3 + 1.0000] = [1.0415, 0.4403, 0.5100, 1.3000]</strong>.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Why not just add the position number: 1, 2, 3…?"</strong> Because position 900 would add 900 to every number and drown out the word's meaning. Squeezing positions into 0 to 1 doesn't work either: then "position 0.5" means word 5 in a 10-word sentence but word 50 in a 100-word one. Waves stay small, have the same meaning in any length of text, and make "3 steps back" look the same wherever you are.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula"><var>PE</var>(<var>pos</var>, 2<var>i</var>) = sin(<var>pos</var> / 10000<sup>2<var>i</var>/<var>d</var></sup>) &nbsp;&nbsp; <var>PE</var>(<var>pos</var>, 2<var>i</var>+1) = cos(<var>pos</var> / 10000<sup>2<var>i</var>/<var>d</var></sup>)</div>
+      <p>The frequencies ω<sub><var>i</var></sub> = 10000<sup>−2<var>i</var>/<var>d</var></sup> form a geometric series, so wavelengths run from 2π (about 6.3 positions) up to 10000·2π. <strong>Why sin <em>and</em> cos?</strong> Because a shift by <var>k</var> positions is then a rotation of each pair:</p>
+      <div class="formula">[sin ω(<var>p</var>+<var>k</var>), cos ω(<var>p</var>+<var>k</var>)] = [[cos ω<var>k</var>, sin ω<var>k</var>], [−sin ω<var>k</var>, cos ω<var>k</var>]] · [sin ω<var>p</var>, cos ω<var>p</var>]</div>
+      <p>So <var>PE</var>(<var>p</var>+<var>k</var>) is a fixed linear function of <var>PE</var>(<var>p</var>), which makes relative offsets easy for attention to learn. A neat consequence: <var>PE</var>(<var>p</var>)·<var>PE</var>(<var>q</var>) = Σ<sub><var>i</var></sub> cos(ω<sub><var>i</var></sub>(<var>p</var>−<var>q</var>)) depends only on the distance <var>p</var> − <var>q</var>.</p>
+      <p><strong>Learned positional embeddings</strong> (BERT, GPT-2) skip the formula: they keep a second lookup table of shape (max_positions × d_model) and train it like the token table. It works well, but it can't go beyond its last row (512 positions for BERT, 1024 for GPT-2).</p>
+      <p><strong>RoPE</strong> (rotary position embedding, Su et al. 2021), used by LLaMA and many recent models, adds nothing to the embedding. Instead it <em>rotates</em> each query and key pair by angle <var>pos</var>·θ<sub><var>i</var></sub> inside attention, with the same kind of geometric frequencies. Because both are rotated, the score <var>q</var>·<var>k</var> depends only on how far apart the two tokens are. Same clock hands, applied at a different place.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>When a chatbot advertises its "context length" (how much text it can read at once), position handling is a big part of that limit. A model with a learned position table simply has no row for position 2000 if it only learned 1024. RoPE-style models can be stretched to longer texts with extra tricks, which is one reason today's assistants can read a whole book chapter or a long WhatsApp chat export in one go.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import math
+import torch
+
+def sinusoidal_pe(n_positions, d_model):
+    pos = torch.arange(n_positions).unsqueeze(1)                 # (n, 1)
+    i2 = torch.arange(0, d_model, 2)                              # 0, 2, 4, ...
+    freq = torch.exp(-math.log(10000.0) * i2 / d_model)           # 1 / 10000^(2i/d)
+    pe = torch.zeros(n_positions, d_model)
+    pe[:, 0::2] = torch.sin(pos * freq)
+    pe[:, 1::2] = torch.cos(pos * freq)
+    return pe                                                     # (n, d_model)
+
+pe = sinusoidal_pe(4, 4)
+print(pe[1])        # tensor([0.8415, 0.5403, 0.0100, 1.0000])
+
+# Inside a model: add it to the token embeddings (same shape)
+tok = torch.nn.Embedding(50257, 768)
+ids = torch.tensor([[464, 3290, 318]])                            # any token IDs
+x = tok(ids) + sinusoidal_pe(ids.size(1), 768)                    # (1, 3, 768)
+
+# Learned alternative (BERT / GPT-2 style): just another table
+pos_table = torch.nn.Embedding(1024, 768)
+x = tok(ids) + pos_table(torch.arange(ids.size(1)))
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>Without positional information, what does self-attention see for "dog bites man" and "man bites dog"?</p>
+        <div class="opts">
+          <button class="opt">Two completely different sets of inputs.</button>
+          <button class="opt">The same set of inputs, just in a different order, so each word gets the same result in both.</button>
+          <button class="opt">It refuses to run.</button>
+        </div>
+        <p class="explain">Self-attention compares every word with every other word without caring where they are. Reordering the words only reorders the outputs, so "dog" gets an identical result in both sentences.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>How is the positional encoding combined with the token embedding in the original Transformer?</p>
+        <div class="opts">
+          <button class="opt">It replaces the embedding.</button>
+          <button class="opt">It is multiplied by the embedding.</button>
+          <button class="opt">It is added to the embedding, so both have the same length, d_model.</button>
+          <button class="opt">It is placed in a separate input that attention never sees.</button>
+        </div>
+        <p class="explain">The two vectors are simply added element by element. That's why the encoding has exactly d_model numbers.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>In the clock analogy, why do we need slow hands as well as a fast one?</p>
+        <div class="opts">
+          <button class="opt">The fast hand repeats every few positions, so only the slower hands can tell, say, position 0 from position 44.</button>
+          <button class="opt">Slow hands make the model run faster.</button>
+          <button class="opt">They store the meaning of the word.</button>
+        </div>
+        <p class="explain">The fastest pair turns once every ~6.28 positions, so positions 0 and 44 look almost the same to it. The slower pairs have moved a lot by then, so the full vector is still unique. That's what you found in the heatmap challenge.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>Which statement about RoPE is true?</p>
+        <div class="opts">
+          <button class="opt">It is a table of learned position vectors, like GPT-2's.</button>
+          <button class="opt">It removes the need for attention.</button>
+          <button class="opt">It adds a counting number to each embedding.</button>
+          <button class="opt">It rotates queries and keys by a position-dependent angle, so attention scores depend on relative distance.</button>
+        </div>
+        <p class="explain">RoPE applies the clock-hand idea inside attention: queries and keys are rotated by an angle that grows with position, so their dot product depends on how far apart the tokens are.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>Self-attention on its own sees a <strong>bag of words</strong>: order is invisible.</li>
+        <li>Positional encodings are <strong>added</strong> to embeddings: sin/cos waves of many speeds, all between −1 and +1.</li>
+        <li>Like <strong>clock hands</strong>, fast pairs separate neighbours and slow pairs separate distant positions, so every position is unique.</li>
+        <li>Alternatives: a <strong>learned</strong> position table (BERT, GPT-2) or <strong>RoPE</strong>, which rotates queries and keys (LLaMA).</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
