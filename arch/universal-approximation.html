@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neurons as Building Blocks · Architectures · LearnAI</title>
+  <meta name="description" content="Build any curve out of ReLU neurons. Add bends one at a time, drag them, fit the output weights exactly, and see why the universal approximation theorem is true and why depth still helps.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/universal-approximation.js" defer></script>
+  <style>
+    #ua-canvas { height: 470px; }
+    #ua-err-canvas { height: 200px; }
+    #ua-deep-canvas { height: 250px; }
+    .ua-check { display: flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--ink-2); cursor: pointer; }
+    .ua-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+    .ua-sep { border-top: 1px solid var(--line); }
+    .ua-legend { padding: 8px 16px; border-top: 1px solid var(--line); }
+    @media (max-width: 900px) { #ua-canvas { height: 400px; } #ua-err-canvas { height: 190px; } #ua-deep-canvas { height: 220px; } }
+  </style>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="universal-approximation">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Neurons as Building Blocks</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Each ReLU neuron adds one bend to a line, and with enough bends a single hidden layer can trace almost any curve, though stacking layers usually gets there with far fewer neurons.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>See a ReLU neuron as a "hinge" and build a curve by adding hinges together.</li>
+        <li>Explain what the universal approximation theorem promises, and what it doesn't.</li>
+        <li>Show with a concrete example why deep networks can need far fewer neurons than wide shallow ones.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Take a long piece of bamboo strip, the kind used for a kite frame, and try to lay it along the curvy bank of the Karnaphuli on a map. A straight strip is hopeless. But if you're allowed to <strong>crack it</strong> at a few points, each crack lets the strip change direction. With 3 cracks you get a rough shape. With 20 cracks, placed in the right spots, it hugs the bank closely.</p>
+      <p>A ReLU neuron is one crack. A layer of them is a strip with many cracks. The network's job is to choose <em>where</em> to crack and <em>how sharply</em> to turn.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-ua">
+      <div class="viz-head"><h3>Draw a curve with ReLU neurons</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="ua-canvas" aria-label="Top: the target curve in blue and the network's output in pink, a line that bends once at each neuron. Dots mark the bends and can be dragged; the square at the right end sets the final height. Bottom: each neuron's own hinge-shaped piece, drawn faintly. Added together they make the pink curve."></canvas>
+        <span class="viz-hint">Tap the chart to add a bend · drag dots to move them</span>
+      </div>
+      <div class="legend ua-legend"><span><i style="background:var(--c1)"></i>target curve</span><span><i style="background:var(--accent)"></i>network output (one bend per neuron)</span><span><i style="background:var(--c4)"></i>each neuron's piece</span></div>
+      <div class="controls">
+        <label class="control" style="min-width:220px"><span class="row">Target curve</span>
+          <select id="ua-preset" aria-label="Choose the target curve">
+            <option value="river">Karnaphuli water level over a day</option>
+            <option value="sine">Sine wave</option>
+            <option value="tea">Tea stall: cups sold per hour</option>
+            <option value="step">Load-shedding: power on / off</option>
+          </select></label>
+        <div class="btn-row">
+          <button class="btn" id="ua-add">+ Add neuron</button>
+          <button class="btn ghost" id="ua-remove">− Remove neuron</button>
+          <button class="btn" id="ua-fit">✨ Fit automatically</button>
+          <button class="btn ghost" id="ua-reset">↺ Reset</button>
+        </div>
+        <label class="ua-check"><input type="checkbox" id="ua-keep"> Keep fitting while I move bends</label>
+      </div>
+      <div class="readout">
+        <span class="stat">Neurons <b id="ua-n">0</b></span>
+        <span class="stat">Your error <b id="ua-err">–</b></span>
+        <span class="stat">Best for these bends <b id="ua-best">–</b></span>
+        <span class="stat">Evenly spaced bends <b id="ua-even">–</b></span>
+        <span class="stat">Parameters <b id="ua-params">–</b></span>
+      </div>
+      <div class="viz-stage short ua-sep">
+        <canvas id="ua-err-canvas" aria-label="Bar chart on a log scale: the smallest possible error for each number of evenly spaced neurons. It falls as neurons are added. A pink dot shows your current error, and a dashed green line shows the challenge goal on the river curve."></canvas>
+      </div>
+      <p class="challenge" id="ch-ua"><span>Challenge: on the <strong>Karnaphuli water level</strong> curve, get your error <strong>under 0.15 m</strong> using <strong>6 neurons or fewer</strong>. Evenly spaced bends need 9 to do that, so you'll have to put your bends where the river turns. Tip: tick "Keep fitting" and slide the dots sideways.</span></p>
+      <figcaption>"Error" is the typical gap between the blue target and the pink network, measured as a root-mean-square in the curve's own units. The bottom panel shows every neuron's piece separately: each one is flat, then a straight ramp. Their sum, plus one bias number, is the pink curve.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>One neuron = one hinge.</strong> A <span class="term" data-def="Rectified Linear Unit: outputs 0 for negative inputs and the input itself for positive ones. Its graph is flat, then a straight ramp.">ReLU</span> neuron computes <code>max(0, x − c)</code>: flat until the point <var>c</var>, then a straight ramp. That corner is its <span class="term" data-def="The single corner in a ReLU neuron's graph, where it switches from flat to sloped. Its position is set by the neuron's weight and bias.">hinge</span>. The neuron's bias decides <em>where</em> the hinge sits.</li>
+      <li><strong>The output weight sets how sharp the turn is.</strong> The output layer multiplies each hinge by a weight. A big positive weight turns the curve sharply upward from that point. A negative weight turns it downward. Look at the bottom panel: every faint line is one neuron's scaled hinge.</li>
+      <li><strong>Add them up.</strong> The output is the sum of all the hinges plus a bias. Adding straight pieces gives a line that's straight between hinges and turns at each one. Mathematicians call that a <span class="term" data-def="A graph made of straight segments joined at corners, like a bent bamboo strip.">piecewise-linear</span> curve. With <var>n</var> neurons you get at most <var>n</var> + 1 straight pieces.</li>
+      <li><strong>Fitting the output weights is easy.</strong> If the hinges stay put, finding the best output weights is plain least squares, the same maths as the best-fit line in linear regression. That's what ✨ does, and it's exact. A real network also <em>moves</em> the hinges during training with gradient descent, which is harder and slower.</li>
+      <li><strong>More bends, smaller error.</strong> Watch the bar chart: every extra evenly spaced neuron can make the fit better. This is the heart of the <span class="term" data-def="The theorem that a network with one hidden layer and enough neurons can get as close as you like to any continuous function on a bounded range.">universal approximation theorem</span>: with enough neurons, one hidden layer can get as close as you like to any smooth-enough curve.</li>
+      <li><strong>But "enough" can be a lot.</strong> Sharp jumps (try load-shedding) need two bends squeezed together to fake a cliff. Bumpy curves need a bend at every turn. In more dimensions it gets much worse. That's where <strong>depth</strong> comes in. See the folding demo below.</li>
+    </ol>
+
+    <h3>Why depth helps: folding paper</h3>
+    <figure class="viz" id="viz-ua-deep">
+      <div class="viz-head"><h3>Two neurons per layer, stacked</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="ua-deep-canvas" aria-label="A zig-zag curve made by stacking layers that each contain just two ReLU neurons forming a tent shape. Each extra layer doubles the number of zig-zags. A dashed orange line shows the best that one wide layer with the same number of neurons can do."></canvas>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row">Layers (2 neurons each) <output></output></span>
+          <input type="range" id="ua-depth" min="1" max="6" step="1" value="4"></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Straight pieces <b id="ua-d-pieces">–</b></span>
+        <span class="stat">Neurons used (deep) <b id="ua-d-deep">–</b></span>
+        <span class="stat">Neurons needed in one layer <b id="ua-d-shallow">–</b></span>
+        <span class="stat">One-layer error with same budget <b id="ua-d-err">–</b></span>
+      </div>
+      <figcaption>Two ReLU neurons can make a "tent": up, then down. Feed the tent into another tent and the zig-zag doubles, like folding a strip of paper in half again and again. With <var>k</var> layers you get 2<sup><var>k</var></sup> straight pieces from only 2<var>k</var> neurons. One wide layer gets at most one new piece per neuron, so it needs at least 2<sup><var>k</var></sup> − 1 of them. At 6 layers that's 12 neurons against 63.</figcaption>
+    </figure>
+
+    <div class="example">
+      <h3>✍️ Worked example: a bump from 3 neurons</h3>
+      <p>Let's build a hill that rises from 1 to 2 and falls back by 3, using three hinges at 1, 2 and 3 with output weights +1, −2 and +1:</p>
+      <div class="formula"><var>f</var>(<var>x</var>) = <span class="hl1">1·ReLU(<var>x</var> − 1)</span> <span class="hl2">− 2·ReLU(<var>x</var> − 2)</span> <span class="hl3">+ 1·ReLU(<var>x</var> − 3)</span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th><var>x</var></th><th>1·ReLU(x−1)</th><th>−2·ReLU(x−2)</th><th>1·ReLU(x−3)</th><th>f(x)</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr>
+          <tr><td>1</td><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr>
+          <tr><td>2</td><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr>
+          <tr><td>3</td><td>2</td><td>−2</td><td>0</td><td><strong>0</strong></td></tr>
+          <tr><td>4</td><td>3</td><td>−4</td><td>1</td><td><strong>0</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>The first hinge starts climbing at slope +1. The second hinge adds slope −2, so the total slope becomes −1 and the curve comes down. The third adds +1, so the slope goes back to 0 and the curve stays flat. Slide a few bumps like this side by side at different heights and you can sketch any curve. That is the whole proof idea in one table.</p>
+      <p>The tent in the folding demo is the same trick with two hinges: <code>2·ReLU(x) − 4·ReLU(x − 0.5)</code> gives 0.5 at <var>x</var> = 0.25, 1 at 0.5, 0.5 at 0.75 and 0 at 1.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"The universal approximation theorem means one hidden layer is all you ever need."</strong> The theorem only says suitable weights <em>exist</em>. It doesn't say how many neurons you'll need (it can be astronomically many), and it doesn't promise that training will find them, or that the network will work well on data it hasn't seen. In practice, deeper networks reach the same accuracy with far fewer parameters and learn more reusable features. That's why modern models are deep.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula"><var>f</var>(<var>x</var>) = <var>b</var> + Σ<sub><var>j</var>=1</sub><sup><var>n</var></sup> <var>v<sub>j</sub></var> · max(0, <var>x</var> − <var>c<sub>j</sub></var>)</div>
+      <p>This page uses one input, hidden weights fixed at +1 and biases −<var>c<sub>j</sub></var>, so each hidden neuron is a hinge at <var>c<sub>j</sub></var>. The slope of <var>f</var> just after hinge <var>j</var> is <var>v</var><sub>1</sub> + … + <var>v<sub>j</sub></var>, so <var>v<sub>j</sub></var> is the change in slope at that bend. Storing the curve as its height at each bend is the same function in different coordinates, and it turns "best output weights" into a small, well-behaved least-squares problem that ✨ solves exactly (normal equations on 241 sample points).</p>
+      <ul>
+        <li><strong>The theorem.</strong> Cybenko (1989) proved it for sigmoid neurons, and Hornik (1991) and Leshno et al. (1993) for almost any non-polynomial activation, including ReLU: for any continuous <var>g</var> on a closed, bounded region and any ε &gt; 0, some one-hidden-layer network has |<var>f</var> − <var>g</var>| &lt; ε everywhere.</li>
+        <li><strong>The cost.</strong> In <var>d</var> input dimensions, building bumps on a grid with spacing ε needs on the order of (1/ε)<sup><var>d</var></sup> of them. That's the curse of dimensionality.</li>
+        <li><strong>Depth separation.</strong> Telgarsky (2016) used exactly the tent-folding function above: a ReLU net with <var>k</var> layers of constant width makes 2<sup><var>k</var></sup> pieces, but any network with far fewer layers needs exponentially many neurons to get close to it. With one input, a one-hidden-layer ReLU net with <var>n</var> neurons has at most <var>n</var> + 1 linear pieces, hence the "at least 2<sup><var>k</var></sup> − 1" readout.</li>
+      </ul>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Every ReLU network, from a phone's face unlock to a chatbot, really is a gigantic piecewise-linear function: millions of hinges in thousands of dimensions, stacked many layers deep. River forecasting is a real use too. Google's flood forecasting, which sends flood alerts to phones in Bangladesh, uses neural networks to predict river levels from rainfall and upstream readings: fitting a curve much harder than the one above.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import math, torch, torch.nn as nn
+
+x = torch.linspace(0, 2 * math.pi, 241).unsqueeze(1)    # (241, 1)
+y = torch.sin(x)
+
+# 1) This page's trick: fix the bends, solve the output weights exactly
+bends = torch.linspace(0, 2 * math.pi, 9)[:-1]           # 8 evenly spaced hinges
+H = torch.relu(x - bends)                               # (241, 8) hidden outputs
+H = torch.cat([H, torch.ones_like(x)], dim=1)           # + a column for the bias
+w = torch.linalg.lstsq(H, y).solution                   # least squares
+print(((H @ w - y) ** 2).mean().sqrt())                 # ≈ 0.017
+
+# 2) A real 1-hidden-layer net: training moves the hinges too
+net = nn.Sequential(nn.Linear(1, 8), nn.ReLU(), nn.Linear(8, 1))
+opt = torch.optim.Adam(net.parameters(), lr=0.01)
+for step in range(3000):
+    loss = ((net(x) - y) ** 2).mean()
+    opt.zero_grad(); loss.backward(); opt.step()
+print(loss.sqrt())       # depends on the random start: hinges can get stuck
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>A network has one input, one hidden layer of 5 ReLU neurons and one output. At most how many straight pieces can its graph have?</p>
+        <div class="opts">
+          <button class="opt">5</button>
+          <button class="opt">6</button>
+          <button class="opt">10</button>
+          <button class="opt">32</button>
+        </div>
+        <p class="explain">Each neuron adds at most one bend, and 5 bends cut a line into 6 straight pieces. 32 = 2⁵ is what <em>stacking</em> tent layers can give.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>What does the universal approximation theorem actually promise?</p>
+        <div class="opts">
+          <button class="opt">With enough neurons, one hidden layer can get as close as you like to any continuous curve on a bounded range.</button>
+          <button class="opt">Gradient descent will always find the perfect weights.</button>
+          <button class="opt">A network with 10 neurons can learn any task.</button>
+        </div>
+        <p class="explain">It's an existence promise: good weights exist if the layer is wide enough. It says nothing about how many neurons that takes or whether training finds them.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>Five stacked tent layers (2 neurons each) make a zig-zag with 32 straight pieces. How many neurons would one wide hidden layer need, at minimum, to match it?</p>
+        <div class="opts">
+          <button class="opt">10</button>
+          <button class="opt">16</button>
+          <button class="opt">31</button>
+          <button class="opt">64</button>
+        </div>
+        <p class="explain">One wide layer gets at most <var>n</var> + 1 pieces from <var>n</var> neurons, so 32 pieces need at least 31 neurons. The deep version uses just 10. Each extra layer doubles the pieces, so the gap explodes.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>How can ReLU neurons imitate a sudden jump, like the power cutting out during load-shedding?</p>
+        <div class="opts">
+          <button class="opt">One neuron makes a perfect vertical jump.</button>
+          <button class="opt">They can't get anywhere close to a jump.</button>
+          <button class="opt">By using a much bigger learning rate.</button>
+          <button class="opt">Two bends placed very close together make a steep ramp that looks like a cliff.</button>
+        </div>
+        <p class="explain">Up-bend and down-bend right next to each other give a very steep, short ramp. The closer the bends, the sharper the "jump". Try it on the load-shedding curve by dragging two dots together.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>A ReLU neuron is a <strong>hinge</strong>. Adding weighted hinges gives a bendy line with one bend per neuron.</li>
+        <li><strong>Universal approximation:</strong> one wide hidden layer <em>can</em> approximate any continuous curve, but it may need a huge number of neurons, and training must still find them.</li>
+        <li><strong>Depth multiplies:</strong> stacked layers fold earlier bends, so a few neurons per layer can make exponentially many pieces.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

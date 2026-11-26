@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anatomy of an MLP · Architectures · LearnAI</title>
+  <meta name="description" content="Build a multi-layer perceptron yourself: add layers, change neuron counts and watch tensor shapes, weight and bias counts, total parameters and memory update live. 784→128→10 has 101,770 parameters.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/mlp-anatomy.js" defer></script>
+  <style>
+    .mlp-layers { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+    .mlp-card { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; min-width: 128px; flex: 0 1 auto;
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: .82rem; }
+    .mlp-card-title { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 700; color: var(--ink-2); }
+    .mlp-step { display: flex; align-items: center; gap: 4px; }
+    .mlp-step .btn { padding: 2px 10px; line-height: 1.3; }
+    .mlp-step input { width: 4.6em; font: inherit; font-family: var(--mono); font-size: .9rem; text-align: center; padding: 3px 4px;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+    .mlp-x { border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 4px; }
+    .mlp-x:hover { color: var(--bad); }
+    .mlp-fixed { background: var(--surface-2); }
+    .mlp-fixed-n { font-family: var(--mono); font-weight: 700; font-size: .95rem; padding: 3px 0; }
+    .mlp-fixed-n small { font-family: var(--font); font-weight: 400; color: var(--muted); }
+    .mlp-sel { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); font-size: .88rem; color: var(--ink-2); min-height: 2.6em; }
+    #mlp-tablewrap { padding: 0 16px 4px; border-top: 1px solid var(--line); }
+    #mlp-tablewrap table { font-size: .84rem; }
+    #mlp-tablewrap td { white-space: nowrap; }
+    tr.mlp-row-on td { background: var(--accent-soft); }
+    tr.mlp-total-row td { border-bottom: 0; }
+    .shape-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-family: var(--mono); font-size: .92rem; }
+    .shape-demo span { background: var(--surface-2); border-radius: 6px; padding: 2px 8px; }
+  </style>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="mlp-anatomy">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Anatomy of an MLP</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>An MLP is a stack of layers where every neuron is wired to every number in the layer before, and you can count every single wire.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Name the parts of a multi-layer perceptron: input, hidden layers, output, weights and biases.</li>
+        <li>Work out the shape of the data at every layer, including the batch dimension.</li>
+        <li>Count a network's parameters by hand (784→128→10 has 101,770) and estimate its memory.</li>
+      </ul>
+    </div>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Picture a school hall in Chattogram. In the first row sit <strong>784 students</strong>, each holding a card with one number: how dark one pixel of a handwritten Bangla digit is. In the second row sit <strong>128 judges</strong>. Every judge has a string tied to <em>every</em> student, and every string has its own volume knob. Each judge listens to all 784 strings at once, adds up what they hear, adds a personal "mood" number, and then shouts out one score.</p>
+      <p>A third row of 10 judges listens to the 128 scores the same way. Each of them stands for one digit, ০ to ৯. The knobs are the <strong>weights</strong>, the moods are the <strong>biases</strong>, and counting every knob and mood tells you how big the model is.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-mlp">
+      <div class="viz-head"><h3>Build a network and count everything in it</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage tall">
+        <canvas id="mlp-canvas" aria-label="Diagram of the network you are building: columns of circles for the input, each hidden layer and the output, with lines for the weights. Big layers show their first few neurons and a plus-N marker. Under each column are its neuron count and tensor shape; above each gap is that layer's weight and bias count."></canvas>
+        <span class="viz-hint">Tap a layer to inspect it</span>
+      </div>
+      <p class="mlp-sel" id="mlp-sel" aria-live="polite">Tap a layer in the drawing to inspect it.</p>
+      <div class="controls">
+        <label class="control" style="min-width:220px"><span class="row">Input</span>
+          <select id="mlp-preset" aria-label="Choose what goes into the network">
+            <option value="digit">28×28 Bangla digit image = 784 inputs</option>
+            <option value="house">Chattogram flat features = 5 inputs</option>
+            <option value="sensor">3 river sensor readings = 3 inputs</option>
+          </select></label>
+        <label class="control"><span class="row">Batch size <output id="mlp-batch-out" data-manual>32</output></span>
+          <input type="range" id="mlp-batch" min="0" max="6" step="1" value="3" aria-label="Batch size"></label>
+        <div class="btn-row">
+          <button class="btn" id="mlp-add">+ Add hidden layer</button>
+          <button class="btn ghost" id="mlp-pass">▶ Pass a batch through</button>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="mlp-layers" id="mlp-layers" role="group" aria-label="Layer sizes"></div>
+      </div>
+      <div class="readout">
+        <span class="stat">Total parameters <b id="mlp-total">–</b></span>
+        <span class="stat">Memory (×4 bytes) <b id="mlp-mem">–</b></span>
+        <span class="stat">Hidden layers <b id="mlp-nh">–</b></span>
+        <span class="stat">Biggest layer <b id="mlp-share">–</b></span>
+      </div>
+      <div class="table-wrap" id="mlp-tablewrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Output shape</th><th>Weights</th><th>Biases</th><th>Params</th></tr></thead>
+          <tbody id="mlp-table"></tbody>
+        </table>
+      </div>
+      <p class="challenge" id="ch-mlp"><span>Challenge: keep the <strong>784-pixel Bangla digit</strong> input and the <strong>10</strong> outputs. Design a network with <strong>at least 2 hidden layers</strong> (each at least 16 neurons wide) that has <strong>under 50,000 parameters</strong>. Hint: look at which layer holds most of the weights.</span></p>
+      <figcaption>The boxed numbers between the columns are each layer's weights + biases. Notice how the very first layer, the one that touches all 784 pixels, usually holds almost all of them. Change the batch size: the shapes change, but the parameter count doesn't move at all.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Flatten the input into a row of numbers.</strong> A 28 × 28 picture of a digit becomes a list of 28 × 28 = 784 brightness values. Each number is one <span class="term" data-def="One input number describing an example, like one pixel's brightness or a flat's size in square feet.">feature</span>. The <span class="term" data-def="The first layer. It just holds the data. It has no weights of its own.">input layer</span> holds them and does no maths, so it has <strong>zero</strong> parameters.</li>
+      <li><strong>Each neuron takes a weighted sum.</strong> A neuron in the next layer multiplies every input by its own <span class="term" data-def="A number on one connection that says how much one input matters to one neuron, and in which direction.">weight</span>, adds them all up, adds one <span class="term" data-def="An extra number each neuron adds after its weighted sum, so it can shift its output up or down even when all inputs are zero.">bias</span>, and passes the result through an activation like ReLU.</li>
+      <li><strong>Every neuron connects to every input.</strong> That's why this kind of layer is called <strong>dense</strong>. "Dense", <span class="term" data-def="A layer where every output neuron is connected to every input number. Same thing as a dense layer or a linear layer.">"fully connected"</span> and "linear layer" (PyTorch's <code>nn.Linear</code>) are three names for the same thing. A stack of them is a <span class="term" data-def="Multi-Layer Perceptron: a network made only of dense layers with activations in between.">multi-layer perceptron (MLP)</span>.</li>
+      <li><strong>Count the wires.</strong> A dense layer from <var>n</var><sub>in</sub> numbers to <var>n</var><sub>out</sub> neurons has <var>n</var><sub>in</sub> × <var>n</var><sub>out</sub> weights plus <var>n</var><sub>out</sub> biases. Together these are its <span class="term" data-def="Any number the network learns during training: all the weights plus all the biases.">parameters</span>. Add up every layer for the total.</li>
+      <li><strong>Data travels in batches, so shapes are tables.</strong> Networks process many examples at once. A <span class="term" data-def="A group of examples processed together in one go. The batch size is the first number in every shape.">batch</span> of 32 digits is a table with 32 rows (one per image) and 784 columns (one per pixel). We write its <span class="term" data-def="The size of each dimension of a block of numbers. (32, 784) means 32 rows and 784 columns.">shape</span> as <code>(32, 784)</code>: <strong>batch × features</strong>. After a 128-neuron layer it becomes <code>(32, 128)</code>. The rows stay; only the number of columns changes.</li>
+      <li><strong>Hidden layers sit in the middle.</strong> Any layer between input and output is a <span class="term" data-def="A layer between the input and the output. Its values aren't given to us or read by us directly; the network invents them.">hidden layer</span>. You choose how many there are (depth) and how many neurons each has (width). The output layer has one neuron per answer: 10 for digits ০–৯, 1 for a flat's price.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: 784 → 128 → 10</h3>
+      <p>The classic digit classifier: 784 pixels in, one hidden layer of 128, and 10 digit scores out.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Layer</th><th>Weights</th><th>Biases</th><th>Total</th></tr></thead>
+        <tbody>
+          <tr><td>784 → 128</td><td>784 × 128 = 100,352</td><td>128</td><td>100,480</td></tr>
+          <tr><td>128 → 10</td><td>128 × 10 = 1,280</td><td>10</td><td>1,290</td></tr>
+          <tr><td><strong>Whole network</strong></td><td>101,632</td><td>138</td><td><strong>101,770</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>Each parameter is usually stored as a 32-bit decimal number, which takes <strong>4 bytes</strong>. So the model needs 101,770 × 4 = 407,080 bytes, about <strong>407 KB</strong>. That's smaller than one photo from your phone.</p>
+      <p>The shapes for a batch of 32 images:</p>
+      <p class="shape-demo"><span>(32, 784)</span> → dense 784→128 → <span>(32, 128)</span> → ReLU → <span>(32, 128)</span> → dense 128→10 → <span>(32, 10)</span></p>
+      <p>The answer is a table of 32 rows × 10 scores: one row per image, one score per digit. Notice that <strong>98.7%</strong> of all parameters sit in the first layer, because it touches all 784 pixels. Shrinking that first layer is the fastest way to shrink the model, and it's the key to the challenge.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"A bigger batch makes a bigger model."</strong> No. The batch size only changes how many rows go through at once, so it changes the <em>shapes</em> (and how much working memory the activations need). The weights are the same set of knobs whether you feed 1 image or 256. Slide the batch size above and watch the parameter count stay exactly the same.</p>
+      <p>Another one: <strong>"the input layer has weights."</strong> It doesn't. The weights live on the connections <em>into</em> a layer, so a 3-layer drawing (input, hidden, output) has only 2 weight matrices.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths of one dense layer</h3>
+      <div class="formula"><var>Y</var> = <var>g</var>(<var class="hl1">X</var> <var class="hl4">W</var> + <var class="hl2">b</var>) &nbsp;&nbsp; <span class="hl1">(<var>B</var> × <var>n</var><sub>in</sub>)</span> · <span class="hl4">(<var>n</var><sub>in</sub> × <var>n</var><sub>out</sub>)</span> + <span class="hl2">(<var>n</var><sub>out</sub>)</span> → (<var>B</var> × <var>n</var><sub>out</sub>)</div>
+      <p>Matrix multiplication needs the inner sizes to match (<var>n</var><sub>in</sub> with <var>n</var><sub>in</sub>), and the result keeps the outer ones. The bias vector is added to every row ("broadcasting"), and <var>g</var> is the activation, applied number by number. If the inner sizes don't match, PyTorch throws the famous <code>mat1 and mat2 shapes cannot be multiplied</code> error.</p>
+      <div class="formula">params = Σ<sub><var>l</var></sub> ( <var>n</var><sub><var>l</var>−1</sub> · <var>n</var><sub><var>l</var></sub> + <var>n</var><sub><var>l</var></sub> )</div>
+      <ul>
+        <li><strong>Compute:</strong> one forward pass costs about one multiply-add per weight per example. For 784→128→10 that's 101,632 multiply-adds, roughly 0.2 million arithmetic operations per image.</li>
+        <li><strong>Training memory:</strong> training with the Adam optimizer keeps 4 numbers per parameter (the weight, its gradient and Adam's two running averages). That's about 16 bytes per parameter, before counting the activations saved for backprop, which grow with the batch size.</li>
+        <li><strong>Storage order:</strong> PyTorch stores <code>nn.Linear(784, 128).weight</code> as shape <code>(128, 784)</code>, which is out × in, and computes <var>X</var><var>W</var><sup>T</sup>. It's the same numbers, just transposed.</li>
+      </ul>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>MLPs are everywhere, often hidden inside bigger models. Every Transformer block (the "T" in ChatGPT) contains an MLP called the feed-forward layer, and those MLPs hold most of a language model's parameters. Counting parameters is how people size models: GPT-3 has 175 billion of them, and at 2 bytes each that is about 350 GB just to store the weights. That's why it can't run on a phone. Small MLPs on a few numbers, like a flat's size, floor and distance to GEC Circle, are still a common first try for price or risk prediction.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch, torch.nn as nn
+
+model = nn.Sequential(
+    nn.Flatten(),             # (32, 1, 28, 28) -> (32, 784)
+    nn.Linear(784, 128),      # 784*128 + 128 = 100,480 params
+    nn.ReLU(),
+    nn.Linear(128, 10),       # 128*10 + 10  =   1,290 params
+)
+
+x = torch.randn(32, 1, 28, 28)            # a batch of 32 digit images
+for layer in model:
+    x = layer(x)
+    print(f"{layer.__class__.__name__:8s} -> {tuple(x.shape)}")
+# Flatten  -> (32, 784)
+# Linear   -> (32, 128)
+# ReLU     -> (32, 128)
+# Linear   -> (32, 10)
+
+total = sum(p.numel() for p in model.parameters())
+print(total, "params,", total * 4 / 1e3, "KB")   # 101770 params, 407.08 KB
+print(model[1].weight.shape)                     # torch.Size([128, 784])  (out, in)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>A dense layer goes from 128 inputs to 64 neurons. How many parameters does it have?</p>
+        <div class="opts">
+          <button class="opt">8,192</button>
+          <button class="opt">8,256</button>
+          <button class="opt">192</button>
+          <button class="opt">8,320</button>
+        </div>
+        <p class="explain">128 × 64 = 8,192 weights, plus one bias for each of the 64 neurons: 8,192 + 64 = 8,256. Forgetting the biases (8,192) is the most common slip.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>A batch of 16 house examples, each with 5 features, goes into a dense layer with 8 neurons. What shape comes out?</p>
+        <div class="opts">
+          <button class="opt">(5, 8)</button>
+          <button class="opt">(8, 16)</button>
+          <button class="opt">(16, 8)</button>
+          <button class="opt">(16, 5)</button>
+        </div>
+        <p class="explain">The batch dimension (16 rows) stays. The features change from 5 to 8 columns: (16, 5) → (16, 8). The (5, 8) is the shape of the weight matrix, not the output.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>You change the batch size from 32 to 128. What happens to the number of parameters?</p>
+        <div class="opts">
+          <button class="opt">Nothing. It stays exactly the same.</button>
+          <button class="opt">It becomes 4 times bigger.</button>
+          <button class="opt">It becomes 4 times smaller.</button>
+        </div>
+        <p class="explain">The weights don't depend on how many examples pass through at once. Only the activation shapes (and working memory) grow.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>Which of these is <em>not</em> another name for a dense layer?</p>
+        <div class="opts">
+          <button class="opt">Fully connected layer</button>
+          <button class="opt">Linear layer</button>
+          <button class="opt">nn.Linear in PyTorch</button>
+          <button class="opt">Convolutional layer</button>
+        </div>
+        <p class="explain">A convolutional layer connects each output only to a small patch of the input and reuses the same small filter everywhere. You'll meet it in the CNN track. The other three all mean "every input wired to every neuron".</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>A dense (fully connected, linear) layer has <strong>n<sub>in</sub> × n<sub>out</sub> weights + n<sub>out</sub> biases</strong>. Add the layers up for the total.</li>
+        <li>Data shapes are <strong>(batch, features)</strong>. Each layer changes the features and keeps the batch.</li>
+        <li>The first layer on a big input (like 784 pixels) usually holds most of the parameters. Memory ≈ parameters × 4 bytes.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
