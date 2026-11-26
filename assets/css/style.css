@@ -51,8 +51,10 @@
 
 body[data-course="ml"] { --accent: #0f8a7e; --accent-soft: #d9f0ec; }
 body[data-course="dl"] { --accent: #6d4fd6; --accent-soft: #e8e2fb; }
+body[data-course="arch"] { --accent: #c43d6b; --accent-soft: #fbe3ec; }
 :root[data-theme="dark"] body[data-course="ml"] { --accent: #2cc2b2; --accent-soft: #143a36; --accent-ink: #0b1f1d; }
 :root[data-theme="dark"] body[data-course="dl"] { --accent: #a48bff; --accent-soft: #2a2347; --accent-ink: #15102b; }
+:root[data-theme="dark"] body[data-course="arch"] { --accent: #ff7aa6; --accent-soft: #3d1a28; --accent-ink: #2a0d18; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -121,6 +123,9 @@ kbd { font-family: var(--mono); font-size: .8em; border: 1px solid var(--line); 
   background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);
 }
 .sidebar .done .num { background: var(--good); color: #fff; border-color: var(--good); }
+.sidebar li.track { margin: 14px 10px 4px; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.sidebar ol > li.track:first-child { margin-top: 0; }
+.lesson-list .track-head h3 { margin: 18px 0 2px; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
 .sidebar .extras { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
 
 main.lesson { max-width: 820px; width: 100%; margin: 0 auto; padding: 32px 24px 80px; }

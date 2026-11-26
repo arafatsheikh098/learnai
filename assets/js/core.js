@@ -18,6 +18,13 @@
   const script = document.currentScript;
   const ROOT = new URL("../../", script.src);           // site root (folder that holds index.html)
   const KEY = { progress: "learnai:progress", theme: "learnai:theme", mode: "learnai:mode" };
+  // Course path, in the order a learner should take them.
+  const ORDER = [
+    { id: "ml", title: "Machine Learning", emoji: "📈" },
+    { id: "dl", title: "Deep Learning", emoji: "🧠" },
+    { id: "arch", title: "Architectures", emoji: "🏗️" },
+  ];
+  const neighbour = (course, step) => ORDER[ORDER.findIndex((o) => o.id === course) + step];
 
   // ---------- storage ----------
   const store = {
@@ -271,17 +278,23 @@
     side.setAttribute("aria-label", "Lessons");
     side.replaceChildren(
       h("h4", {}, c.title),
-      h("ol", {}, c.lessons.map((l, i) =>
+      h("ol", {}, c.lessons.flatMap((l, i) => [
+        l.track && l.track !== (c.lessons[i - 1] || {}).track ? h("li", { class: "track", "aria-hidden": "true" }, l.track) : null,
         h("li", { class: progress.isDone(course, l.slug) ? "done" : "" },
           h("a", { href: lessonUrl(course, l.slug), "aria-current": l.slug === current ? "page" : null },
             h("span", { class: "num" }, progress.isDone(course, l.slug) ? "✓" : String(i + 1)),
             h("span", {}, `${l.emoji} ${l.title}`)),
-        ))),
+        )].filter(Boolean))),
       h("div", { class: "extras" },
         h("ol", {},
           h("li", {}, h("a", { href: url(`${course}/index.html`), "aria-current": document.body.dataset.page === "home" ? "page" : null }, h("span", { class: "num" }, "⌂"), h("span", {}, "Course home"))),
           h("li", {}, h("a", { href: url(`${course}/glossary.html`), "aria-current": document.body.dataset.page === "glossary" ? "page" : null }, h("span", { class: "num" }, "Aa"), h("span", {}, "Glossary"))),
-          h("li", {}, h("a", { href: url(course === "ml" ? "dl/index.html" : "ml/index.html") }, h("span", { class: "num" }, "→"), h("span", {}, course === "ml" ? "Next: Deep Learning" : "Back: Machine Learning"))),
+          (() => {
+            const nx = neighbour(course, 1), pv = neighbour(course, -1);
+            return nx ? h("li", {}, h("a", { href: url(`${nx.id}/index.html`) }, h("span", { class: "num" }, "→"), h("span", {}, `Next: ${nx.title}`)))
+              : pv ? h("li", {}, h("a", { href: url(`${pv.id}/index.html`) }, h("span", { class: "num" }, "←"), h("span", {}, `Back: ${pv.title}`))) : null;
+          })(),
+          h("li", {}, h("a", { href: url("index.html") }, h("span", { class: "num" }, "★"), h("span", {}, "All courses"))),
         )),
     );
     // close mobile drawer when a link is chosen (bind once; the sidebar re-renders on progress changes)
@@ -302,6 +315,7 @@
     if (meta) meta.replaceChildren(...[
       h("span", { class: "chip" }, `Lesson ${idx + 1} of ${c.lessons.length}`),
       h("span", { class: "chip" }, `⏱ ${l.minutes} min`),
+      l.track ? h("span", { class: "chip" }, l.track) : null,
       l.level ? h("span", { class: "chip" }, l.level) : null,
     ].filter(Boolean));
 
@@ -316,7 +330,11 @@
       h("nav", { class: "pager", "aria-label": "Lesson navigation" },
         prev ? h("a", { class: "prev", href: lessonUrl(course, prev.slug), rel: "prev" }, h("small", {}, "← Previous"), `${prev.emoji} ${prev.title}`) : h("span"),
         next ? h("a", { class: "next", href: lessonUrl(course, next.slug), rel: "next" }, h("small", {}, "Next →"), `${next.emoji} ${next.title}`)
-             : h("a", { class: "next", href: url(course === "ml" ? "dl/index.html" : "index.html") }, h("small", {}, "Finished! →"), course === "ml" ? "Start Deep Learning 🧠" : "Back to all courses"),
+             : (() => {
+                 const nx = neighbour(course, 1);
+                 return nx ? h("a", { class: "next", href: url(`${nx.id}/index.html`) }, h("small", {}, "Course finished! Next →"), `Start ${nx.title} ${nx.emoji}`)
+                           : h("a", { class: "next", href: url("index.html") }, h("small", {}, "All done! →"), "Back to all courses");
+               })(),
       ),
     ));
 
@@ -332,12 +350,14 @@
     const list = $("#lesson-list");
     const c = window.COURSES[course];
     if (!list || !c) return;
-    list.replaceChildren(...c.lessons.map((l, i) => h("li", {},
-      h("a", { href: lessonUrl(course, l.slug) },
-        h("span", { class: "emoji", "aria-hidden": "true" }, l.emoji),
-        h("span", {}, h("strong", {}, `${i + 1}. ${l.title}`), h("small", {}, `${l.summary} · ${l.minutes} min`)),
-        progress.isDone(course, l.slug) ? h("span", { class: "done-mark", "aria-label": "done" }, "✓") : null),
-    )));
+    list.replaceChildren(...c.lessons.flatMap((l, i) => [
+      l.track && l.track !== (c.lessons[i - 1] || {}).track ? h("li", { class: "track-head" }, h("h3", {}, l.track)) : null,
+      h("li", {},
+        h("a", { href: lessonUrl(course, l.slug) },
+          h("span", { class: "emoji", "aria-hidden": "true" }, l.emoji),
+          h("span", {}, h("strong", {}, `${i + 1}. ${l.title}`), h("small", {}, `${l.summary} · ${l.minutes} min`)),
+          progress.isDone(course, l.slug) ? h("span", { class: "done-mark", "aria-label": "done" }, "✓") : null),
+      )].filter(Boolean)));
   }
 
   function renderCourseCards() {
