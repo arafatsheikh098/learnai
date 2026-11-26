@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside a Transformer Block · Architectures · LearnAI</title>
+  <meta name="description" content="Click through the full Transformer: embeddings, positional encoding, multi-head and masked attention, cross-attention, add &amp; norm and feed-forward. Switch to BERT or GPT, follow one token, try LayerNorm by hand and count every parameter.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏗️</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .tf-wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+    .tf-wrap > .tf-panel { border-left: 1px solid var(--line); }
+    @media (max-width: 720px) { .tf-wrap { grid-template-columns: minmax(0, 1fr); } .tf-wrap > .tf-panel { border-left: 0; border-top: 1px solid var(--line); } }
+    #tf-svg { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; padding: 8px 4px; touch-action: manipulation; }
+    .tf-block { cursor: pointer; }
+    .tf-block rect { transition: stroke-width .15s; }
+    .tf-block:hover rect, .tf-block:focus-visible rect { stroke-width: 3 !important; }
+    .tf-block:focus { outline: none; }
+    .tf-block.on rect { stroke: var(--ink) !important; stroke-width: 3 !important; }
+    #tf-crossline.live { stroke-width: 4.5 !important; }
+    .tf-panel { padding: 14px 16px; font-size: .92rem; min-height: 260px; }
+    .tf-panel h4 { margin: 0 0 6px; font-size: 1.02rem; color: var(--accent); }
+    .tf-panel p { margin: .4em 0; }
+    .tf-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 10px 0; font-size: .86rem; }
+    .tf-panel dt { font-weight: 700; color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .05em; padding-top: 2px; }
+    .tf-panel dd { margin: 0; font-family: var(--mono); font-size: .82rem; overflow-wrap: anywhere; }
+    .tf-muted { color: var(--ink-2); font-size: .85rem; }
+    .tf-tour { background: color-mix(in srgb, var(--c5) 18%, transparent); border-radius: var(--radius-sm); padding: 8px 10px; font-weight: 600; }
+    .tf-caps { padding: 8px 16px; font-size: .86rem; color: var(--ink-2); border-top: 1px solid var(--line); }
+    .tf-caps:empty { display: none; }
+    .tf-caps b { color: var(--ink); }
+    .pc-grid td, .pc-grid th { font-family: var(--mono); font-size: .82rem; }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/transformer-block.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="transformer-block">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Inside a Transformer Block</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A Transformer is one block repeated many times: tokens talk to each other (attention), then each token thinks on its own (feed-forward), with a shortcut and a tidy-up (add &amp; norm) after each step. BERT keeps only the encoder half, and GPT keeps only the decoder half.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Name every block of the original Transformer and say what goes in and what comes out.</li>
+        <li>Explain residual connections and LayerNorm, and do a LayerNorm by hand.</li>
+        <li>Tell encoder-only (BERT), decoder-only (GPT) and encoder–decoder models apart, and count a block's parameters.</li>
+      </ul>
+    </div>
+
+    <p>You've built every ingredient already: <a href="tokens-embeddings.html">tokens and embeddings</a>, <a href="positional-encoding.html">positional encoding</a> and <a href="self-attention-math.html">self-attention</a>. Now we assemble them. The famous diagram comes from the 2017 paper <em>"Attention Is All You Need"</em>, which introduced the Transformer for translation.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Picture a newspaper office in Chattogram on deadline night. Every reporter has a draft (a token's vector). The night runs in rounds, and each round has two parts:</p>
+      <p><strong>1. The meeting (attention).</strong> Everyone shares notes and picks up what they need from the others: the sports reporter grabs the weather news because rain stopped the match. <strong>2. Desk work (feed-forward).</strong> Each reporter goes back to their own desk and rewrites their own story with what they learned.</p>
+      <p>Two house rules: never throw away your old draft; just add the changes on top (the <strong>residual</strong> "Add"). And the editor trims every draft to a standard length and style so nobody's story runs wild (the <strong>Norm</strong>). Repeat for 6, 12 or 96 rounds, and the drafts become very well-informed.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-tf">
+      <div class="viz-head"><h3>The Transformer, block by block</h3><span class="badge">Clickable</span></div>
+      <div class="controls" style="border-top:0">
+        <div class="btn-row" id="tf-modes" role="group" aria-label="Choose architecture">
+          <button class="btn" data-mode="full" aria-pressed="true">Full (encoder + decoder)</button>
+          <button class="btn ghost" data-mode="bert" aria-pressed="false">Encoder-only (BERT)</button>
+          <button class="btn ghost" data-mode="gpt" aria-pressed="false">Decoder-only (GPT)</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn ghost" id="tf-follow">▶ Follow a token</button>
+          <button class="btn ghost" id="tf-nextstop">Next stop ▸</button>
+        </div>
+      </div>
+      <p class="tf-caps" id="tf-intro" aria-live="polite"></p>
+      <div class="tf-wrap">
+        <div class="viz-stage"><svg id="tf-svg" role="group" aria-label="Transformer architecture diagram. Data flows from the bottom up through embedding, positional encoding and a repeated layer of attention, add and norm, and feed-forward blocks, then out through linear and softmax. In full mode an encoder column on the left feeds the decoder column's cross-attention. Each block is a button."></svg></div>
+        <div class="tf-panel" id="tf-panel" aria-live="polite"></div>
+      </div>
+      <p class="tf-caps" id="tf-tourcap"></p>
+      <div class="readout">
+        <span class="stat">Model <b id="tf-model">–</b></span>
+        <span class="stat">Parameters <b id="tf-total">–</b></span>
+        <span class="stat">Block types explored <b id="tf-explored">0 / 8</b></span>
+      </div>
+      <p class="challenge" id="ch-tf"><span>Challenge: be the architect. Click <strong>all 8 kinds of block</strong> (embedding, positional encoding, self-attention, masked attention, cross-attention, add &amp; norm, feed-forward, linear + softmax). One of them only exists when there is both an encoder and a decoder. Which one?</span></p>
+      <figcaption>Read it from the bottom up. Yellow lines are residual shortcuts into each Add &amp; Norm. The dashed box is one layer, repeated N times. Shapes use n for the number of tokens. Numbers are for the selected model: the original base Transformer, BERT-base or GPT-2 small.</figcaption>
+    </figure>
+
+    <figure class="viz" id="viz-an">
+      <div class="viz-head"><h3>Add &amp; Norm, with real numbers</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="an-canvas" style="height:280px" aria-label="Four small bar charts: the block input x (draggable), the sublayer output, their sum, and the LayerNorm of the sum, which always has mean 0 and spread 1."></canvas>
+      </div>
+      <div class="controls"><div class="btn-row"><button class="btn ghost" id="an-reset">Reset</button></div></div>
+      <div class="readout">
+        <span class="stat">Add <b id="an-sum">–</b></span>
+        <span class="stat">Sum's <b id="an-stats">–</b></span>
+        <span class="stat">LayerNorm <b id="an-out">–</b></span>
+        <span class="stat" id="an-same-stat">Compared with the start <b id="an-same">–</b></span>
+      </div>
+      <p class="challenge" id="ch-an"><span>Challenge: drag the blue <strong>input</strong> bars to new heights, but keep the <strong>LayerNorm output exactly the same</strong> as at the start (all four within 0.01). Hint: LayerNorm only cares about the <em>pattern</em> of the numbers, not their overall level.</span></p>
+      <figcaption>LayerNorm subtracts the mean and divides by the spread (standard deviation) of one token's vector, so the output always has mean 0 and spread 1. Real LayerNorm then multiplies by a learned scale γ and adds a learned shift β; here γ = 1 and β = 0. The sublayer output is a fixed made-up example.</figcaption>
+    </figure>
+
+    <figure class="viz" id="viz-pc">
+      <div class="viz-head"><h3>Parameter calculator (GPT-style model)</h3><span class="badge">Interactive</span></div>
+      <div class="controls" style="border-top:0;border-bottom:1px solid var(--line)">
+        <label class="control"><span class="row">d_model <output></output></span><input type="range" id="pc-d" min="64" max="1600" step="64" value="512"></label>
+        <label class="control"><span class="row">Layers (blocks) <output></output></span><input type="range" id="pc-l" min="1" max="48" step="1" value="6"></label>
+        <label class="control" style="min-width:140px"><span class="row">Heads</span>
+          <select id="pc-h" aria-label="Number of heads"><option>1</option><option>2</option><option>4</option><option selected>8</option><option>12</option><option>16</option><option>25</option></select></label>
+        <label class="control" style="min-width:180px"><span class="row">Vocabulary</span>
+          <select id="pc-v" aria-label="Vocabulary size"><option value="30522">30,522 (BERT)</option><option value="37000">37,000 (original)</option><option value="50257" selected>50,257 (GPT-2)</option></select></label>
+        <label class="control" style="min-width:150px"><span class="row">Context length</span>
+          <select id="pc-ctx" aria-label="Context length"><option value="512">512</option><option value="1024" selected>1,024</option><option value="2048">2,048</option></select></label>
+      </div>
+      <div class="viz-stage short"><canvas id="pc-canvas" style="height:130px" aria-label="A single stacked bar showing what share of the parameters sits in embeddings, positions, attention, feed-forward and LayerNorm."></canvas></div>
+      <div class="readout">
+        <span class="stat">Attention / block <b id="pc-attn">–</b></span>
+        <span class="stat">Feed-forward / block <b id="pc-ffn">–</b></span>
+        <span class="stat">LayerNorms / block <b id="pc-ln">–</b></span>
+        <span class="stat">One block <b id="pc-block">–</b></span>
+      </div>
+      <div class="readout">
+        <span class="stat">Embeddings + positions <b id="pc-emb">–</b></span>
+        <span class="stat good">Total <b id="pc-total">–</b></span>
+        <span class="stat">d_k per head <b id="pc-dk">–</b></span>
+        <span class="stat">Closest famous model <b id="pc-near">–</b></span>
+      </div>
+      <p class="challenge" id="ch-pc"><span>Challenge: rebuild <strong>GPT-2 small</strong>. Set the sliders so the total lands between <strong>123 and 126 million</strong>. (Notice what changing the number of heads does to the count: nothing!)</span></p>
+      <figcaption>Formula: total = layers × (4d² + 4d + 2·d·4d + 4d + d + 4d) + vocab × d + context × d + 2d. The feed-forward width is fixed at 4 × d_model, and the output layer shares the embedding table (weight tying), as in GPT-2. These are exact counts.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Embed and position.</strong> Token IDs become vectors (embedding table), and position information is added. Shape: [n × d_model].</li>
+      <li><strong>Attention sublayer.</strong> <span class="term" data-def="Several attention heads run side by side; their outputs are concatenated and mixed by W_O.">Multi-head self-attention</span> lets every token gather information from the others. Shape stays [n × d_model].</li>
+      <li><strong>Add &amp; Norm.</strong> Add the attention output to its own input (the <span class="term" data-def="A shortcut that adds a layer's input to its output: x + f(x). Information and gradients can skip straight through, which makes deep stacks trainable.">residual connection</span>), then apply <span class="term" data-def="Normalises one token's vector to mean 0 and standard deviation 1, then applies a learned scale and shift. Keeps numbers in a healthy range.">LayerNorm</span>.</li>
+      <li><strong>Feed-forward sublayer.</strong> A two-layer network on each token separately: d_model → d_ff (usually 4×) → d_model, with ReLU or GELU in between. Then Add &amp; Norm again.</li>
+      <li><strong>Repeat N times.</strong> Every layer has the same shape in and out, so layers stack like Lego: 6 in the original, 12 in BERT-base and GPT-2 small, around 100 in today's biggest models.</li>
+      <li><strong>The decoder's extras.</strong> The decoder's self-attention is <span class="term" data-def="Self-attention where each token can only see itself and earlier tokens. Future positions are blocked with −∞ before the softmax.">masked</span>, and in the full model it has <span class="term" data-def="Attention where the queries come from the decoder and the keys and values come from the encoder's output.">cross-attention</span> to read the encoder's output.</li>
+      <li><strong>Out.</strong> A final linear layer scores every vocabulary token, and softmax turns the scores into probabilities.</li>
+    </ol>
+
+    <div class="callout tip"><span class="label">Three families, one block</span>
+      <p><strong>Encoder–decoder</strong> (original Transformer, T5): read one sequence, write another. Good for translation. <strong>Encoder-only</strong> (BERT): sees the whole text in both directions. Good for understanding: classifying, searching, filling in blanks. <strong>Decoder-only</strong> (GPT, LLaMA, Claude): masked, left to right, predicting the next token. Good for writing, and the family behind today's chatbots.</p>
+    </div>
+
+    <div class="example">
+      <h3>✍️ Worked example 1: Add &amp; Norm by hand</h3>
+      <p>Input x = [1, 2, 3, 6], and the sublayer outputs [1, 0, 1, −2].</p>
+      <div class="table-wrap"><table>
+        <tbody>
+          <tr><td><strong>Add</strong></td><td>[1+1, 2+0, 3+1, 6−2] = [2, 2, 4, 4]</td></tr>
+          <tr><td><strong>Mean</strong></td><td>(2 + 2 + 4 + 4) ÷ 4 = 3</td></tr>
+          <tr><td><strong>Spread</strong></td><td>variance = ((−1)² + (−1)² + 1² + 1²) ÷ 4 = 1, so the standard deviation is √1 = 1</td></tr>
+          <tr><td><strong>Norm</strong></td><td>(value − 3) ÷ 1 = <strong>[−1, −1, 1, 1]</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>If x had been [2, 3, 4, 7] (everything +1), the sum would be [3, 3, 5, 5]. That gives mean 4, spread 1 and the <em>same</em> output [−1, −1, 1, 1]. That's the trick behind the challenge.</p>
+
+      <h3>✍️ Worked example 2: one GPT-2 block's parameters (d = 768, d_ff = 3072)</h3>
+      <div class="table-wrap"><table class="pc-grid">
+        <thead><tr><th>Part</th><th>Formula</th><th>Count</th></tr></thead>
+        <tbody>
+          <tr><td>Attention</td><td>4·768² + 4·768</td><td>2,362,368</td></tr>
+          <tr><td>Feed-forward</td><td>2·768·3072 + 3072 + 768</td><td>4,722,432</td></tr>
+          <tr><td>2 LayerNorms</td><td>2 × 2·768</td><td>3,072</td></tr>
+          <tr><td><strong>One block</strong></td><td></td><td><strong>7,087,872</strong></td></tr>
+          <tr><td>× 12 blocks</td><td></td><td>85,054,464</td></tr>
+          <tr><td>Token + position tables</td><td>50,257·768 + 1,024·768</td><td>39,383,808</td></tr>
+          <tr><td>Final LayerNorm</td><td>2·768</td><td>1,536</td></tr>
+          <tr><td><strong>GPT-2 small</strong></td><td></td><td><strong>124,439,808 ≈ 124M</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>The same 12 blocks with BERT's tables (30,522 tokens, 512 positions, 2 segment rows, an embedding LayerNorm) plus its 768 × 768 "pooler" layer give 109,482,240, BERT-base's "110M".</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"BERT and GPT are completely different inventions."</strong> They are built from the same block. BERT is a stack of encoder layers that look both ways. GPT is a stack of decoder layers with a causal mask and no cross-attention. The big differences are the mask and the training task: BERT fills in blanks, GPT predicts the next word.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p><strong>Post-LN</strong> (original paper and BERT): <var>x</var> ← LN(<var>x</var> + MHA(<var>x</var>)), then <var>x</var> ← LN(<var>x</var> + FFN(<var>x</var>)). <strong>Pre-LN</strong> (GPT-2 and most modern models): <var>x</var> ← <var>x</var> + MHA(LN(<var>x</var>)), then <var>x</var> ← <var>x</var> + FFN(LN(<var>x</var>)), plus one final LN. Pre-LN keeps a clean identity path from input to output and trains more stably in deep stacks.</p>
+      <div class="formula">LN(<var>x</var>) = γ ⊙ (<var>x</var> − μ) / √(σ² + ε) + β, &nbsp; μ = mean(<var>x</var>), σ² = var(<var>x</var>) over the <var>d</var> features of one token</div>
+      <div class="formula">FFN(<var>x</var>) = act(<var>x</var><var>W</var><sub>1</sub> + <var>b</var><sub>1</sub>) <var>W</var><sub>2</sub> + <var>b</var><sub>2</sub>, &nbsp; <var>W</var><sub>1</sub> ∈ ℝ<sup><var>d</var>×<var>d</var><sub>ff</sub></sup>, <var>W</var><sub>2</sub> ∈ ℝ<sup><var>d</var><sub>ff</sub>×<var>d</var></sup></div>
+      <p><strong>Parameter count per block:</strong> attention 4<var>d</var>² + 4<var>d</var>, FFN 2<var>d</var>·<var>d</var><sub>ff</sub> + <var>d</var><sub>ff</sub> + <var>d</var>, and 2<var>d</var> per LayerNorm. With <var>d</var><sub>ff</sub> = 4<var>d</var>, a block is about 12<var>d</var>², with two-thirds of it in the FFN. A decoder layer in the full model adds a second attention (cross-attention) and a third LayerNorm.</p>
+      <p><strong>Original Transformer (base):</strong> <var>d</var> = 512, <var>h</var> = 8, <var>d<sub>k</sub></var> = 64, <var>d</var><sub>ff</sub> = 2048, 6 encoder + 6 decoder layers. Encoder layer = 3,152,384 and decoder layer = 4,204,032 parameters, so the 12 layers hold 44,138,496. The shared embedding table brings it to the paper's reported ~65M. <strong>BERT-base:</strong> 12 layers, 768 hidden, 12 heads, ~110M. <strong>GPT-2 small:</strong> 12 layers, 768 hidden, 12 heads, ~124M.</p>
+      <p><strong>Why residuals matter:</strong> the gradient of <var>x</var> + <var>f</var>(<var>x</var>) with respect to <var>x</var> is <var>I</var> + ∂<var>f</var>/∂<var>x</var>. The identity term carries the signal backwards through dozens of layers even when ∂<var>f</var>/∂<var>x</var> is small, the same reason ResNet could go 100+ layers deep (see <a href="cnn-architectures.html">LeNet → ResNet</a>).</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Google announced in 2019 that BERT helps it understand search queries. Encoder–decoder Transformers sit behind many translation systems, including Bangla ↔ English. Decoder-only models are the chatbots: ChatGPT, Claude, Gemini and LLaMA. In Bangladesh, BanglaBERT is an encoder-only model trained on Bangla text, used for tasks like sentiment analysis and question answering.</p>
+    </div>
+
+    <details class="code"><summary>For coders: one block in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+class Block(nn.Module):
+    """Pre-LN Transformer block (GPT-2 style)."""
+    def __init__(self, d=768, heads=12, d_ff=3072):
+        super().__init__()
+        self.ln1 = nn.LayerNorm(d)
+        self.attn = nn.MultiheadAttention(d, heads, batch_first=True)
+        self.ln2 = nn.LayerNorm(d)
+        self.ffn = nn.Sequential(nn.Linear(d, d_ff), nn.GELU(), nn.Linear(d_ff, d))
+
+    def forward(self, x, causal=True):
+        n = x.size(1)
+        mask = torch.triu(torch.ones(n, n, dtype=torch.bool), 1) if causal else None
+        h = self.ln1(x)
+        x = x + self.attn(h, h, h, attn_mask=mask, need_weights=False)[0]   # Add
+        x = x + self.ffn(self.ln2(x))                                        # Add
+        return x                                                             # (batch, n, d)
+
+blk = Block()
+print(sum(p.numel() for p in blk.parameters()))   # 7087872, matching the table
+print(blk(torch.randn(1, 5, 768)).shape)          # torch.Size([1, 5, 768])
+
+# Ready-made: nn.TransformerEncoderLayer / nn.TransformerDecoderLayer / nn.Transformer
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>Which block appears <em>only</em> in an encoder–decoder model, not in BERT or GPT?</p>
+        <div class="opts">
+          <button class="opt">Feed-forward network</button>
+          <button class="opt">Add &amp; Norm</button>
+          <button class="opt">Cross-attention</button>
+          <button class="opt">Positional encoding</button>
+        </div>
+        <p class="explain">Cross-attention lets the decoder read the encoder's output. With no encoder (GPT) or no decoder (BERT), there's nothing for it to connect.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>What does the "Add" in Add &amp; Norm do?</p>
+        <div class="opts">
+          <button class="opt">Adds the sublayer's input back onto its output, giving information and gradients a shortcut.</button>
+          <button class="opt">Adds a new token to the sentence.</button>
+          <button class="opt">Adds the positional encoding again.</button>
+        </div>
+        <p class="explain">It's the residual connection: output = x + sublayer(x). The block only has to learn the <em>change</em>, and gradients flow straight through the "+ x" path.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>d_model = 1024 with 16 heads. How many parameters does one multi-head attention sublayer have, including biases?</p>
+        <div class="opts">
+          <button class="opt">16 × 4 × 1024²</button>
+          <button class="opt">1024 × 16</button>
+          <button class="opt">2 × 1024</button>
+          <button class="opt">4 × 1024² + 4 × 1024 = 4,198,400</button>
+        </div>
+        <p class="explain">W_Q, W_K, W_V and W_O are each 1024 × 1024, plus four bias vectors of 1024. Splitting into 16 heads just slices those matrices; it doesn't add any.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>After LayerNorm (with γ = 1, β = 0), what is true of one token's vector?</p>
+        <div class="opts">
+          <button class="opt">All its numbers are between 0 and 1.</button>
+          <button class="opt">Its numbers have mean 0 and standard deviation 1.</button>
+          <button class="opt">It is identical for every token.</button>
+        </div>
+        <p class="explain">LayerNorm subtracts the token's own mean and divides by its own spread. Values can be bigger than 1 or negative; it's the average and the spread that get fixed.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>One block = <strong>attention → Add &amp; Norm → feed-forward → Add &amp; Norm</strong>; stack it N times.</li>
+        <li><strong>Residuals</strong> give shortcuts, and <strong>LayerNorm</strong> keeps each token's numbers at mean 0 and spread 1.</li>
+        <li>Per block: attention ≈ 4d², FFN ≈ 8d² (when d_ff = 4d), so <strong>~12d² per block</strong>. Heads don't change the count.</li>
+        <li><strong>BERT</strong> = encoder stack (sees both ways), <strong>GPT</strong> = masked decoder stack, <strong>original</strong> = both plus cross-attention.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

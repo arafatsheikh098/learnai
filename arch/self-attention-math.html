@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self-Attention, Number by Number · Architectures · LearnAI</title>
+  <meta name="description" content="Compute self-attention by hand with real matrices: X becomes Q, K and V, scores QKᵀ are scaled by √d_k, softmaxed row by row and used to mix the values. Edit any number and watch every matrix update, then see two heads joined by W_O.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .mx-grid { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
+    .mx { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 6px 8px 8px; max-width: 100%; transition: opacity .2s; }
+    .mx.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+    .mx.future { opacity: .55; }
+    .mx-h { display: flex; justify-content: space-between; gap: 10px; font-size: .8rem; font-weight: 700; color: var(--ink-2); margin-bottom: 2px; }
+    .mx-h small { font-family: var(--mono); color: var(--muted); font-weight: 600; }
+    .mx-wrap { overflow-x: auto; }
+    table.m { width: auto; margin: 0; font-family: var(--mono); font-size: .8rem; }
+    table.m th { font-size: .7rem; padding: 2px 6px; text-transform: none; letter-spacing: 0; border: 0; text-align: center; }
+    table.m tr th:first-child { text-align: right; font-family: var(--font); color: var(--ink-2); }
+    table.m td { padding: 3px 6px; text-align: right; border: 1px solid var(--line); min-width: 3.2em; cursor: pointer; }
+    table.m td:has(input) { padding: 1px; cursor: default; }
+    table.m input { width: 3.6em; font: inherit; padding: 2px 3px; text-align: right; border: 1px solid transparent; border-radius: 4px; background: var(--surface-2); color: var(--ink); }
+    table.m input:focus { border-color: var(--accent); outline: none; }
+    table.m td.hr { box-shadow: inset 0 0 0 99px color-mix(in srgb, var(--c1) 22%, transparent); }
+    table.m td.hc { box-shadow: inset 0 0 0 99px color-mix(in srgb, var(--c2) 24%, transparent); }
+    table.m td.hr.hc { box-shadow: inset 0 0 0 99px color-mix(in srgb, var(--c4) 28%, transparent); }
+    table.m td.hr input, table.m td.hc input { background: transparent; font-weight: 700; }
+    table.m td.hx { outline: 3px solid var(--c5); outline-offset: -2px; font-weight: 800; }
+    .sa-bar { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+    .sa-formula { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size: 1.02rem; }
+    .sa-formula .muted { font-family: var(--font); font-size: .86rem; color: var(--ink-2); }
+    .sa-calc { font-family: var(--mono); font-size: .82rem; background: var(--surface-2); padding: 8px 10px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+    .sa-calc .t-r { color: var(--c1); font-weight: 700; }
+    .sa-calc .t-c { color: var(--c2); font-weight: 700; }
+    .sa-chip { padding: 4px 10px; font-size: .8rem; }
+    .key-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: .78rem; color: var(--ink-2); }
+    .key-row i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+    .chk { flex: 0 0 auto; min-width: 0; flex-direction: row; align-items: center; gap: 8px; }
+    .shape-list { margin: 0; padding: 10px 16px 12px 34px; font-family: var(--mono); font-size: .8rem; border-top: 1px solid var(--line); color: var(--ink-2); }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/self-attention-math.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="self-attention-math">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Self-Attention, Number by Number</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Self-attention is just a few matrix multiplications: make queries, keys and values from the input, score every query against every key, turn each row of scores into percentages, and use them to mix the values.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Compute Q, K, V, the scores, the softmax weights and the output for a tiny 4-token example.</li>
+        <li>Say which row and which column produce any cell, and track every matrix shape.</li>
+        <li>Explain why we divide by √d<sub>k</sub>, and how two heads are joined back together with W<sub>O</sub>.</li>
+      </ul>
+    </div>
+
+    <p>The <a href="../dl/attention.html">Attention lesson</a> gave you the idea: queries, keys, values and a softmax. Here we open the calculator. Everything below is real arithmetic, done live in your browser, on a sentence small enough to check by hand: <strong>"the cha is hot"</strong>.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Four friends at a tea stall are planning Friday. Each one has a <strong>question</strong> in mind (query), a <strong>name tag</strong> saying what they know about (key), and some <strong>actual news</strong> to share (value).</p>
+      <p>Each friend holds their question up against everyone's name tag and gives each a score: "how useful are you to me?" Then they split 100% of their listening between the friends, mostly to the best matches, and walk away with a blend of everyone's news. Do that for all four friends at once and you have done self-attention. The only twist is that the questions, tags and news are lists of numbers, made by multiplying by three weight tables.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-sa">
+      <div class="viz-head"><h3>Self-attention calculator: "the cha is hot"</h3><span class="badge">Live maths</span></div>
+      <div class="sa-bar">
+        <div class="btn-row" id="sa-steps" role="group" aria-label="Jump to a step"></div>
+        <div class="sa-formula" id="sa-formula" aria-live="polite">–</div>
+        <div class="sa-calc" id="sa-calc" aria-live="polite">–</div>
+        <div class="key-row"><span><i style="background:color-mix(in srgb, var(--c1) 40%, transparent)"></i>row used</span><span><i style="background:color-mix(in srgb, var(--c2) 40%, transparent)"></i>column used</span><span><i style="border:3px solid var(--c5)"></i>cell being computed</span><span>· = not computed yet</span></div>
+      </div>
+      <div class="mx-grid" id="sa-grid"></div>
+      <div class="viz-stage short">
+        <canvas id="sa-canvas" style="height:200px" aria-label="Attention lines from each query token at the bottom to each key token at the top. The highlighted token's lines are thick in proportion to its attention weights, with percentages above each key."></canvas>
+      </div>
+      <div class="controls">
+        <div class="btn-row">
+          <button class="btn ghost" id="sa-prev">◀ Back</button>
+          <button class="btn" id="sa-next">Next cell ▶</button>
+          <button class="btn ghost" id="sa-skip">Next matrix ⏭</button>
+          <button class="btn ghost" id="sa-play">▶ Auto-play</button>
+          <button class="btn ghost" id="sa-all">Show all</button>
+          <button class="btn ghost" id="sa-reset">Reset</button>
+        </div>
+        <label class="control chk"><input type="checkbox" id="sa-scale" checked> <span>Divide by √d<sub>k</sub></span></label>
+      </div>
+      <div class="readout">
+        <span class="stat" id="sa-hotcha-stat">"hot" → "cha" <b id="sa-hotcha">–</b></span>
+        <span class="stat">"hot" → itself <b id="sa-hotself">–</b></span>
+        <span class="stat">Output for "hot" <b id="sa-outhot">–</b></span>
+      </div>
+      <p class="challenge" id="ch-sa"><span>Challenge: what is hot? The cha! Edit the numbers in <strong>X</strong> or the <strong>W</strong> tables so that "hot" gives <strong>more than 60%</strong> of its attention to "cha". (Hint: "hot" scores keys with its query. Which row of X makes the key for "cha"?)</span></p>
+      <figcaption>Every number is computed live, at full precision, and shown rounded to 2 decimals, so a hand calculation may differ in the last digit. Click any computed cell to see its recipe. You can type into the boxes in X and the three W tables. In a real model the W tables are learned during training, not typed in.</figcaption>
+    </figure>
+
+    <figure class="viz" id="viz-mh">
+      <div class="viz-head"><h3>Two heads, then concat, then W<sub>O</sub></h3><span class="badge">Live maths</span></div>
+      <div class="controls" style="border-top:0;border-bottom:1px solid var(--line)">
+        <span style="font-size:.85rem;color:var(--ink-2)">Follow one token:</span>
+        <div class="btn-row" id="mh-tokens" role="group" aria-label="Choose a token"></div>
+      </div>
+      <div class="mx-grid" id="mh-grid"></div>
+      <ol class="shape-list">
+        <li>Head 1 (the calculator above): softmax(Q<sub>1</sub>K<sub>1</sub>ᵀ ÷ √2) · V<sub>1</sub> → [4×2]</li>
+        <li>Head 2 (its own W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>): softmax(Q<sub>2</sub>K<sub>2</sub>ᵀ ÷ √2) · V<sub>2</sub> → [4×2]</li>
+        <li>Concat side by side: [4×2] ‖ [4×2] = [4×4]</li>
+        <li>Mix with W<sub>O</sub>: [4×4] · [4×4] = [4×4], the same shape as X, ready for the next layer</li>
+      </ol>
+      <div class="readout">
+        <span class="stat">Token <b id="mh-word">–</b></span>
+        <span class="stat">Head 1 looks most at <b id="mh-f1">–</b></span>
+        <span class="stat">Head 2 looks most at <b id="mh-f2">–</b></span>
+        <span class="stat" id="mh-agree-stat">Verdict <b id="mh-agree">–</b></span>
+      </div>
+      <p class="challenge" id="ch-mh"><span>Challenge: tap the tokens one by one and find a token whose <strong>two heads have different favourites</strong>. That's the whole point of having several heads: each one can notice a different relationship.</span></p>
+      <figcaption>Head 2 uses its own fixed weight tables (W<sub>Q2</sub> = [[0,1],[0.5,0],[1,0],[0,0]], W<sub>K2</sub> = [[1,0],[0,0],[0,1],[0,1]], W<sub>V2</sub> = [[0,1],[1,0],[0,0],[0.5,0.5]]). It reads the same X, so editing X above changes both heads.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Stack the tokens.</strong> Put the 4 token vectors (embedding + position) on top of each other: that's <strong>X</strong>, shape [4 × 4] (4 tokens, d_model = 4).</li>
+      <li><strong>Make queries, keys, values.</strong> Multiply X by three learned tables: Q = X·W<sub>Q</sub>, K = X·W<sub>K</sub>, V = X·W<sub>V</sub>. Each table is [4 × 2], so each result is [4 × 2]. The 2 is <span class="term" data-def="The length of each query and key vector inside one attention head. Often d_model divided by the number of heads.">d<sub>k</sub></span>.</li>
+      <li><strong>Score every pair.</strong> Scores = Q·K<sup>T</sup>, a [4 × 4] table. Cell (i, j) is the <span class="term" data-def="Multiply two lists number by number and add the results. Big when the lists point the same way.">dot product</span> of token i's query with token j's key.</li>
+      <li><strong>Scale.</strong> Divide every score by √d<sub>k</sub> (here √2 ≈ 1.414) so the scores don't get so large that softmax picks one winner and ignores the rest.</li>
+      <li><strong>Softmax each row.</strong> Each row becomes percentages adding to 1: the <span class="term" data-def="How much one token listens to each other token. Each row of the weight matrix sums to 1.">attention weights</span>.</li>
+      <li><strong>Mix the values.</strong> Output = Weights·V, shape [4 × 2]. Each token's output is a weighted average of all the value rows.</li>
+      <li><strong>Several heads, then W<sub>O</sub>.</strong> <span class="term" data-def="Running several attention calculations side by side, each with its own W_Q, W_K, W_V, then joining their outputs.">Multi-head attention</span> runs a few of these at once, glues the outputs side by side, and multiplies by <span class="term" data-def="The output projection: a learned d_model × d_model table that mixes the concatenated head outputs back into one vector per token.">W<sub>O</sub></span> to get back to [4 × d_model].</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: the row for "hot"</h3>
+      <p>X<sub>hot</sub> = [2, 1, 0, 1]. Using the starting weights:</p>
+      <div class="table-wrap"><table>
+        <tbody>
+          <tr><td><strong>Query</strong></td><td>Q<sub>hot</sub> = [2·1 + 1·0 + 0·0.5 + 1·0, &nbsp;2·0 + 1·1 + 0·0 + 1·0.5] = <strong>[2, 1.5]</strong></td></tr>
+          <tr><td><strong>Keys</strong></td><td>K<sub>the</sub> = [0, 1.5], K<sub>cha</sub> = [2.5, 0], K<sub>is</sub> = [1, 1], K<sub>hot</sub> = [1.5, 2]</td></tr>
+          <tr><td><strong>Scores</strong></td><td>the: 2·0 + 1.5·1.5 = 2.25 · cha: 2·2.5 + 1.5·0 = 5 · is: 2·1 + 1.5·1 = 3.5 · hot: 2·1.5 + 1.5·2 = 6</td></tr>
+          <tr><td><strong>÷ √2</strong></td><td>1.59, 3.54, 2.47, 4.24</td></tr>
+          <tr><td><strong>e<sup>x</sup></strong></td><td>4.91, 34.31, 11.88, 69.59 → total 120.69</td></tr>
+          <tr><td><strong>Weights</strong></td><td>0.041, <strong>0.284</strong>, 0.098, <strong>0.577</strong> (adds up to 1)</td></tr>
+          <tr><td><strong>Output</strong></td><td>0.041·[2, 1] + 0.284·[0, 2.5] + 0.098·[1, 1] + 0.577·[2, 1.5] = <strong>[1.33, 1.71]</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>So "hot" listens 58% to itself and 28% to "cha". Its new vector [1.33, 1.71] now carries a bit of "cha" inside it. Check these against the calculator: press <em>Show all</em> and look at the bottom row of each matrix.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Q, K and V are three different inputs."</strong> In self-attention they all come from the <em>same</em> X, just multiplied by three different tables. (In the cross-attention of the next lesson, Q comes from one sentence while K and V come from another.) Another mix-up: more heads do <em>not</em> mean more parameters. With d<sub>k</sub> = d_model ÷ heads, the total size of the weight tables stays the same.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <div class="formula">Attention(<var>Q</var>, <var>K</var>, <var>V</var>) = softmax( <var>QK</var><sup>T</sup> / √<var>d<sub>k</sub></var> ) <var>V</var></div>
+      <p><strong>Shapes</strong> for <var>n</var> tokens: <var>X</var> ∈ ℝ<sup><var>n</var>×<var>d</var></sup>, <var>W<sub>Q</sub></var>, <var>W<sub>K</sub></var> ∈ ℝ<sup><var>d</var>×<var>d<sub>k</sub></var></sup>, <var>W<sub>V</sub></var> ∈ ℝ<sup><var>d</var>×<var>d<sub>v</sub></var></sup>, scores ∈ ℝ<sup><var>n</var>×<var>n</var></sup>, output ∈ ℝ<sup><var>n</var>×<var>d<sub>v</sub></var></sup>.</p>
+      <p><strong>Why √d<sub>k</sub>?</strong> If the entries of <var>q</var> and <var>k</var> are independent with mean 0 and variance 1, then <var>q</var>·<var>k</var> = Σ<sub><var>m</var>=1..<var>d<sub>k</sub></var></sub> <var>q<sub>m</sub>k<sub>m</sub></var> has variance <var>d<sub>k</sub></var>. Dividing by √<var>d<sub>k</sub></var> brings it back to variance 1, so softmax stays in a range where its gradients aren't tiny. Untick the box in the calculator to watch the weights get sharper.</p>
+      <p><strong>Multi-head:</strong> head<sub><var>h</var></sub> = Attention(<var>XW<sub>Q</sub><sup>h</sup></var>, <var>XW<sub>K</sub><sup>h</sup></var>, <var>XW<sub>V</sub><sup>h</sup></var>), and MHA(<var>X</var>) = [head<sub>1</sub> ‖ … ‖ head<sub><var>H</var></sub>] <var>W<sub>O</sub></var>. With <var>d<sub>k</sub></var> = <var>d<sub>v</sub></var> = <var>d</var>/<var>H</var>, the four tables together hold 4<var>d</var>² weights (plus biases), however many heads there are. The original Transformer used <var>d</var> = 512, <var>H</var> = 8, <var>d<sub>k</sub></var> = 64.</p>
+      <p><strong>Cost:</strong> the score matrix is <var>n</var> × <var>n</var>, so time and memory grow with <var>n</var>². Doubling the context length roughly quadruples the attention work.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Every reply from a chatbot, every Google Translate result for Bangla, and every caption a Vision Transformer writes runs exactly these multiplications, just with bigger numbers: thousands of tokens, d_model in the thousands, dozens of heads and dozens of layers. Graphics cards (GPUs) are good at AI largely because they are very fast at precisely this kind of matrix multiplication.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same numbers in PyTorch</summary>
+<pre><code>import torch
+torch.set_printoptions(precision=4)
+
+X  = torch.tensor([[1,0,1,0],[0,2,0,1],[1,1,0,0],[2,1,0,1]], dtype=torch.float)  # the cha is hot
+WQ = torch.tensor([[1,0],[0,1],[0.5,0],[0,0.5]])
+WK = torch.tensor([[0,1],[1,0],[0,0.5],[0.5,0]])
+WV = torch.tensor([[1,0],[0,1],[1,1],[0,0.5]])
+
+Q, K, V = X @ WQ, X @ WK, X @ WV                 # each (4, 2)
+scores  = Q @ K.T / K.size(-1) ** 0.5            # (4, 4)
+weights = torch.softmax(scores, dim=-1)          # each row sums to 1
+out     = weights @ V                            # (4, 2)
+print(weights[3])   # tensor([0.0407, 0.2843, 0.0984, 0.5766])
+print(out[3])       # tensor([1.3330, 1.7147])
+
+# The built-in version does the same with learned weights (and biases):
+mha = torch.nn.MultiheadAttention(embed_dim=4, num_heads=2, batch_first=True)
+y, w = mha(X[None], X[None], X[None])            # y: (1, 4, 4)
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>X is [6 × 8] (6 tokens, d_model 8) and W<sub>Q</sub> is [8 × 4]. What shape is the score matrix QK<sup>T</sup>?</p>
+        <div class="opts">
+          <button class="opt">[6 × 4]</button>
+          <button class="opt">[6 × 6]</button>
+          <button class="opt">[8 × 8]</button>
+          <button class="opt">[4 × 4]</button>
+        </div>
+        <p class="explain">Q and K are both [6 × 4]. Q·K<sup>T</sup> = [6 × 4]·[4 × 6] = [6 × 6]: one score for every pair of tokens.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>Which numbers produce cell (hot, cha) of the score matrix?</p>
+        <div class="opts">
+          <button class="opt">The query row of "hot" and the key row of "cha".</button>
+          <button class="opt">The value row of "hot" and the value row of "cha".</button>
+          <button class="opt">The whole of X.</button>
+        </div>
+        <p class="explain">Score(i, j) = Q<sub>i</sub> · K<sub>j</sub>. The row picks who is asking (hot), the column picks who is being matched (cha). Values only come in at the very last step.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>What happens if you forget to divide by √d<sub>k</sub> when d<sub>k</sub> is large, say 64?</p>
+        <div class="opts">
+          <button class="opt">Nothing: softmax ignores the size of the scores.</button>
+          <button class="opt">The weights stop adding up to 1.</button>
+          <button class="opt">Scores become big, softmax becomes nearly all-or-nothing, and learning slows down.</button>
+        </div>
+        <p class="explain">Softmax still adds to 1, but big scores push almost all the weight onto one token, and the gradients for everything else become tiny. Scaling by √64 = 8 keeps things balanced.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>With 2 heads of d<sub>k</sub> = 2 on a 4-token input, what shape comes out after concat and W<sub>O</sub>?</p>
+        <div class="opts">
+          <button class="opt">[4 × 2]</button>
+          <button class="opt">[2 × 4]</button>
+          <button class="opt">[8 × 8]</button>
+          <button class="opt">[4 × 4]</button>
+        </div>
+        <p class="explain">Each head gives [4 × 2]. Side by side that's [4 × 4], and W<sub>O</sub> ([4 × 4]) keeps it at [4 × 4], the same shape as X. That's what lets us stack layers.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>Q = XW<sub>Q</sub>, K = XW<sub>K</sub>, V = XW<sub>V</sub></strong>: three views of the same tokens.</li>
+        <li>Scores = QK<sup>T</sup> ÷ √d<sub>k</sub> → <strong>softmax each row</strong> → weights × V.</li>
+        <li>Cell (i, j) always means "how much token i listens to token j".</li>
+        <li>Multi-head = several small attentions side by side, <strong>concat, then W<sub>O</sub></strong>, back to [n × d_model].</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
