@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pooling &amp; Receptive Field · Architectures · LearnAI</title>
+  <meta name="description" content="Build a stack of conv and pooling layers, tap any deep neuron and watch the patch of input pixels it can see grow layer by layer. Compare max and average pooling on real numbers, and compute the receptive field live.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔭</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    #rf-canvas { height: 440px; }
+    @media (max-width: 900px) { #rf-canvas { height: 420px; } }
+    @media (max-width: 620px) { #rf-canvas { height: 600px; } }
+    #pool-canvas { height: 260px; }
+    #rf-formula { margin: 0; border-radius: 0; border-top: 1px solid var(--line); font-size: 1.02rem; }
+    #rf-formula .eq { white-space: nowrap; }
+    .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+    .btn.ghost[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/receptive-field.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="receptive-field">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Pooling &amp; Receptive Field</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Each neuron in a CNN only sees a patch of the picture (its receptive field), and stacking layers, especially pooling or stride-2 layers, makes that patch grow until deep neurons see the whole image.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Point at any neuron in a CNN and say which input pixels it can "see".</li>
+        <li>Work out a receptive field size with a simple running sum.</li>
+        <li>Explain the difference between max pooling and average pooling, and why pooling makes the view grow faster.</li>
+      </ul>
+    </div>
+    <p>In the <a href="../dl/cnn.html">intro CNN lesson</a> we said deeper layers "see bigger shapes". Here we measure exactly how much bigger. You'll need the output-size idea from <a href="conv-arithmetic.html">Conv Arithmetic</a>.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>Think of how news reaches a <em>union parishad</em> chairman. Each ward member only knows what happens in three neighbouring villages. The chairman doesn't visit any village himself; he just listens to a few ward members. But since each member covers three villages, the chairman effectively "knows" about many more. The upazila officer above <em>him</em> listens to several chairmen and knows about a whole upazila.</p>
+      <p>No one ever looks far, yet the higher you go, the bigger the area each person is aware of. That area is the <strong>receptive field</strong>.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-rf">
+      <div class="viz-head"><h3>Which pixels does this neuron see?</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="rf-canvas" aria-label="A side view of a CNN: the 32 input pixels in a row at the bottom and one row of neurons for each layer above it. The selected neuron is highlighted, with a cone showing every neuron and input pixel it depends on. A small square view shows the same receptive field on the 32 by 32 input picture, seen from above."></canvas>
+        <span class="viz-hint">Tap any neuron</span>
+      </div>
+      <div class="formula" id="rf-formula" aria-live="polite">–</div>
+      <div class="controls">
+        <div class="btn-row">
+          <button class="btn" id="rf-add-conv">+ Conv 3×3</button>
+          <button class="btn" id="rf-add-s2">+ Conv 3×3, stride 2</button>
+          <button class="btn" id="rf-add-pool">+ Max-pool 2×2</button>
+          <button class="btn ghost" id="rf-pop">Remove top layer</button>
+          <button class="btn ghost" id="rf-reset">Reset</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Layers <b id="rf-layers">–</b></span>
+        <span class="stat">Top layer size <b id="rf-top">–</b></span>
+        <span class="stat">Selected neuron <b id="rf-sel">–</b></span>
+        <span class="stat" id="rf-sees-stat">It sees <b id="rf-sees">–</b></span>
+      </div>
+      <p class="challenge" id="ch-rf"><span>Challenge: build a stack where <strong>one neuron in the top layer sees all 32 input pixels</strong>, using <strong>5 layers or fewer</strong>. (Hint: plain 3×3 convs only add 2 pixels each. What grows faster?)</span></p>
+      <figcaption>Conv layers here use "same" padding, so they keep the size; stride-2 convs and pooling halve it. Dashed boxes past the edge are padding zeros: the neuron's window reaches beyond the picture there.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Layer 1 sees a tiny patch.</strong> A first-layer neuron of a 3×3 conv looks at exactly 3×3 pixels. That patch is its <span class="term" data-def="The region of the input image that can affect one neuron's value. Deeper neurons have bigger receptive fields.">receptive field</span>.</li>
+      <li><strong>Stacking adds a border.</strong> A layer-2 neuron looks at 3×3 layer-1 neurons. Their patches overlap, and together they cover 5×5 pixels. Each extra 3×3 conv adds one pixel on each side: 3, 5, 7, 9… That's slow growth.</li>
+      <li><strong>Pooling shrinks the map.</strong> <span class="term" data-def="A layer with no weights that shrinks a feature map by summarising each small block (usually 2×2) into one number: its maximum (max pooling) or its average (average pooling).">Pooling</span> replaces each 2×2 block with one number, halving the width and height. It has no weights to learn at all.</li>
+      <li><strong>After shrinking, every step counts double.</strong> Once the map has been halved, neighbouring neurons are 2 pixels apart in the original picture. So the next 3×3 conv adds 2 × 2 = 4 pixels instead of 2. After two halvings, a 3×3 conv adds 8. This is why CNNs alternate convs with pooling (or stride 2).</li>
+      <li><strong>Max or average?</strong> <span class="term" data-def="Pooling that keeps only the biggest value in each block. It answers 'did the pattern appear anywhere in this block?'">Max pooling</span> keeps the strongest signal in each block, answering "did this pattern appear anywhere here?". <span class="term" data-def="Pooling that keeps the mean of each block. Smoother; often used at the very end of a CNN to squash each whole map into one number.">Average pooling</span> keeps the mean, which is smoother. Modern CNNs often use max pooling (or stride 2) inside, and one big average pool at the very end.</li>
+      <li><strong>Deep enough = sees everything.</strong> When a top neuron's receptive field covers the whole input, it can combine clues from anywhere: "whiskers here, ears there, so it's a cat". Classifiers need that.</li>
+    </ol>
+
+    <h2>Max vs average pooling</h2>
+    <figure class="viz" id="viz-pool">
+      <div class="viz-head"><h3>Pool a 4×4 map down to 2×2</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="pool-canvas" aria-label="A 4 by 4 grid of numbers on the left, split into four coloured 2 by 2 blocks, and the 2 by 2 pooled result on the right. Each output number is either the biggest or the average of its block."></canvas>
+        <span class="viz-hint">Tap a number to raise it</span>
+      </div>
+      <div class="controls">
+        <div class="btn-row">
+          <button class="btn" id="pool-max" aria-pressed="true">Max pool</button>
+          <button class="btn ghost" id="pool-avg" aria-pressed="false">Average pool</button>
+          <button class="btn ghost" id="pool-new">🎲 New numbers</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Mode <b id="pool-mode">–</b></span>
+        <span class="stat">Size <b>4×4 → 2×2</b></span>
+        <span class="stat">Learnable weights <b>0</b></span>
+      </div>
+      <figcaption>Tap any input number to add 1 (9 wraps back to 0). Max pooling only notices a change if it beats the block's current biggest number; average pooling notices every change, but only a quarter as much.</figcaption>
+    </figure>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p>A small VGG-style stack on a 32×32 picture. Keep a running "step size" (how far apart neighbouring neurons are, in input pixels). Each layer adds <em>(kernel − 1) × step</em> to the receptive field, and a stride-2 layer doubles the step afterwards.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Layer</th><th>Step before</th><th>Receptive field</th><th>Map size</th></tr></thead>
+        <tbody>
+          <tr><td>input</td><td>–</td><td>1</td><td>32×32</td></tr>
+          <tr><td>conv 3×3</td><td>1</td><td>1 + 2×1 = <strong>3</strong></td><td>32×32</td></tr>
+          <tr><td>conv 3×3</td><td>1</td><td>3 + 2×1 = <strong>5</strong></td><td>32×32</td></tr>
+          <tr><td>max-pool 2×2</td><td>1</td><td>5 + 1×1 = <strong>6</strong> (step becomes 2)</td><td>16×16</td></tr>
+          <tr><td>conv 3×3</td><td>2</td><td>6 + 2×2 = <strong>10</strong></td><td>16×16</td></tr>
+          <tr><td>conv 3×3</td><td>2</td><td>10 + 2×2 = <strong>14</strong></td><td>16×16</td></tr>
+          <tr><td>max-pool 2×2</td><td>2</td><td>14 + 1×2 = <strong>16</strong> (step becomes 4)</td><td>8×8</td></tr>
+        </tbody>
+      </table></div>
+      <p>After six layers, each neuron sees a 16×16 patch: half the picture in each direction. The playground starts with the first four layers of this table. Add one more conv and one more pool, and check that the readout says 16.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"If a neuron's receptive field covers a pixel, that pixel matters as much as any other."</strong> Not really. Pixels near the centre of the patch reach the neuron through many paths, while pixels at the edge reach it through just one. So the centre has much more influence. Researchers call the part that really matters the <em>effective</em> receptive field, and it is noticeably smaller than the full one.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p>Let layer <var>l</var> have kernel <var>k</var><sub><var>l</var></sub> and stride <var>s</var><sub><var>l</var></sub>. Keep the "jump" <var>j</var> (input pixels between neighbouring neurons) and the receptive field <var>r</var>, starting from <var>r</var><sub>0</sub> = 1 and <var>j</var><sub>0</sub> = 1:</p>
+      <div class="formula"><var>r</var><sub><var>l</var></sub> = <var>r</var><sub><var>l</var>−1</sub> + (<var>k</var><sub><var>l</var></sub> − 1) · <var>j</var><sub><var>l</var>−1</sub>,&nbsp;&nbsp;&nbsp; <var>j</var><sub><var>l</var></sub> = <var>j</var><sub><var>l</var>−1</sub> · <var>s</var><sub><var>l</var></sub></div>
+      <p>Unrolled: <var>r</var><sub><var>L</var></sub> = 1 + Σ<sub><var>l</var>=1..<var>L</var></sub> (<var>k</var><sub><var>l</var></sub> − 1) ∏<sub><var>i</var>&lt;<var>l</var></sub> <var>s</var><sub><var>i</var></sub>. With only stride-1 3×3 convs that's 1 + 2<var>L</var>, which grows linearly. With stride 2 every layer, the products double each time, so the receptive field grows exponentially. That's why 5 stride-2 layers cover a 32×32 input but 4 can't: four layers with kernels of 3 or less give at most 1 + 2 + 4 + 8 + 16 = 31.</p>
+      <p>Padding doesn't change <var>r</var>; it only shifts where the patch sits, which is why edge neurons have windows hanging over the border. A dilated kernel acts like a bigger kernel here: use <var>k′</var> = <var>d</var>(<var>k</var> − 1) + 1.</p>
+      <p>Two stacked 3×3 convs see 5×5 using 2 × 9 = 18 weights per channel pair; one 5×5 conv uses 25. Three 3×3s see 7×7 with 27 weights against 49. They also get an extra ReLU in between. This was the key argument of the VGG paper.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Weather models that track cyclones heading for the coast of Bangladesh look at satellite images where one storm fills hundreds of pixels. A neuron whose receptive field is smaller than the storm can only ever see "some swirly cloud", never "a cyclone with an eye". Designers make sure the deepest layers' receptive fields are bigger than the things they need to recognise, and receptive fields are one of the first things engineers check when a detector keeps missing big objects.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+net = nn.Sequential(
+    nn.Conv2d(3, 16, 3, padding=1), nn.ReLU(),    # RF 3
+    nn.Conv2d(16, 16, 3, padding=1), nn.ReLU(),   # RF 5
+    nn.MaxPool2d(2),                              # RF 6, size halves
+    nn.Conv2d(16, 32, 3, padding=1), nn.ReLU(),   # RF 10
+)
+print(net(torch.randn(1, 3, 32, 32)).shape)       # torch.Size([1, 32, 16, 16])
+
+def receptive_field(layers):          # list of (kernel, stride)
+    r, j = 1, 1
+    for k, s in layers:
+        r += (k - 1) * j
+        j *= s
+    return r
+
+receptive_field([(3, 1), (3, 1), (2, 2), (3, 1)])   # 10
+
+x = torch.tensor([[1., 5.], [3., 2.]]).view(1, 1, 2, 2)
+nn.MaxPool2d(2)(x)   # 5.0
+nn.AvgPool2d(2)(x)   # 2.75
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>Two 3×3 conv layers (stride 1) are stacked. How big is a layer-2 neuron's receptive field on the input?</p>
+        <div class="opts">
+          <button class="opt">3×3</button>
+          <button class="opt">5×5</button>
+          <button class="opt">6×6</button>
+          <button class="opt">9×9</button>
+        </div>
+        <p class="explain">3 + (3 − 1) × 1 = 5. Each extra 3×3 conv adds one pixel on each side.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>A 2×2 block holds 1, 5, 3 and 2. What does <em>average</em> pooling output?</p>
+        <div class="opts">
+          <button class="opt">5</button>
+          <button class="opt">2.75</button>
+          <button class="opt">11</button>
+          <button class="opt">1</button>
+        </div>
+        <p class="explain">(1 + 5 + 3 + 2) / 4 = 11 / 4 = 2.75. Max pooling would give 5.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>Why does a 3×3 conv placed <em>after</em> a pooling layer grow the receptive field more than one placed before it?</p>
+        <div class="opts">
+          <button class="opt">Because pooling layers have more weights.</button>
+          <button class="opt">Because the kernel becomes bigger after pooling.</button>
+          <button class="opt">Because neighbouring neurons are now 2 input pixels apart, so each step of the kernel covers twice the distance.</button>
+        </div>
+        <p class="explain">The kernel is still 3×3, but its neighbours are spread out in the original picture. It adds (3 − 1) × 2 = 4 instead of 2.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>How many learnable parameters does a 2×2 max-pooling layer have?</p>
+        <div class="opts">
+          <button class="opt">0</button>
+          <button class="opt">4</button>
+          <button class="opt">4 per channel</button>
+        </div>
+        <p class="explain">Pooling is a fixed rule (take the biggest, or the average). There is nothing to learn.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>The <strong>receptive field</strong> is the patch of input a neuron can see. It grows with every layer.</li>
+        <li>Each layer adds <strong>(k − 1) × step</strong>; pooling and stride 2 <strong>double the step</strong>, so the view grows much faster.</li>
+        <li><strong>Max pooling</strong> keeps the strongest signal, <strong>average pooling</strong> blends. Neither has weights.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

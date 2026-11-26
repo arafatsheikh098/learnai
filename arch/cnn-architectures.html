@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeNet → AlexNet → VGG → ResNet · Architectures · LearnAI</title>
+  <meta name="description" content="Four famous CNNs side by side: explore LeNet-5, AlexNet, VGG-16 and ResNet-50 layer by layer with real output shapes and parameter counts, then simulate gradient flow in a plain versus a residual network to see why skip connections made very deep networks trainable.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏛️</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    #ar-canvas { height: 470px; }
+    @media (max-width: 640px) { #ar-canvas { height: 500px; } }
+    #res-canvas { height: 440px; }
+    @media (max-width: 900px) { #res-canvas { height: 420px; } }
+    #ar-info { min-height: 3.4em; align-items: center; }
+    #viz-arch .viz-hint { left: auto; right: 12px; }
+    .timeline { list-style: none; margin: 18px 0; padding: 0 0 0 22px; border-left: 3px solid var(--line); display: grid; gap: 14px; }
+    .timeline li { position: relative; }
+    .timeline li::before { content: ""; position: absolute; left: -31px; top: 16px; width: 15px; height: 15px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); }
+    .timeline button { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+    .timeline button:hover, .timeline button[aria-pressed="true"] { border-color: var(--accent); }
+    .timeline button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent-soft); }
+    .timeline button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .timeline .yr { font-family: var(--mono); font-weight: 700; color: var(--accent); margin-right: 8px; }
+    .timeline .nm { font-weight: 700; }
+    .timeline .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+    .timeline .chips span { background: var(--surface-2); border-radius: 99px; padding: 1px 9px; font-size: .8rem; color: var(--ink-2); }
+    .timeline .chips b { font-family: var(--mono); color: var(--ink); }
+    .timeline p { margin: 2px 0 0; font-size: .9rem; color: var(--ink-2); }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/cnn-architectures.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="cnn-architectures">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>LeNet → AlexNet → VGG → ResNet</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>Over 17 years, CNNs went from 5 layers reading cheque digits to 50+ layers recognising a thousand kinds of objects, and the trick that finally made <em>very</em> deep networks trainable was the skip connection.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Recognise the four classic CNN designs and say what each one added.</li>
+        <li>Read a network diagram: where the picture shrinks, where channels grow, and where the parameters live.</li>
+        <li>Explain, with a real simulation, why skip connections keep the learning signal alive in deep networks.</li>
+      </ul>
+    </div>
+    <p>This lesson puts the whole CNN track together: <a href="conv-arithmetic.html">output sizes</a>, <a href="channels-filters.html">channels and parameter counts</a>, and <a href="receptive-field.html">pooling</a>. If "vanishing gradients" is new to you, the ANN track's <a href="deep-training.html">Why Deep Nets Were Hard to Train</a> explains it.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>A customer in Chattogram complains about a product, and the complaint has to reach the factory in Dhaka so it can be fixed. On the old road, it's passed from shopkeeper to shopkeeper through every bazaar town on the way: Feni, Cumilla, Daudkandi… Each one retells it a bit more vaguely. After 50 towns, the factory hears only a faint mumble, and nothing gets fixed.</p>
+      <p>Now build a <strong>shortcut lane on the Dhaka–Chattogram highway</strong> that runs straight past every town. The original complaint travels the whole way untouched, and each town can still <em>add</em> its own notes to it. That shortcut is a <strong>skip connection</strong>, and the "complaint" is the gradient that training sends backwards through the network.</p>
+    </div>
+
+    <h2>Play with it: four famous networks</h2>
+    <figure class="viz" id="viz-arch">
+      <div class="viz-head"><h3>Layer by layer, drawn to scale</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="ar-canvas" aria-label="Four rows, one per network: LeNet-5, AlexNet, VGG-16 and ResNet-50. Each bar is one layer with weights. Its height shows how big the picture still is at that point and its thickness how many channels it has. Small amber triangles mark pooling. Green arcs over ResNet are skip connections. Longer rows mean deeper networks."></canvas>
+        <span class="viz-hint">Hover or tap any bar</span>
+      </div>
+      <div class="readout" id="ar-info" aria-live="polite">–</div>
+      <div class="readout">
+        <span class="legend"><span><i style="background:var(--c1)"></i>conv layer</span><span><i style="background:var(--c4)"></i>fully-connected layer</span><span><i style="background:var(--c5)"></i>pooling (no weights)</span><span><i style="background:var(--c3)"></i>skip connection</span></span>
+      </div>
+      <figcaption>Every row uses the same spacing per layer, so the length of a row is its depth. Bar height follows the picture's size (tall = big image, short = small), and bar thickness follows the number of channels. LeNet is drawn as a modern re-implementation; ResNet's counts include its batch-norm layers.</figcaption>
+    </figure>
+
+    <h3>The timeline</h3>
+    <ol class="timeline" id="ar-timeline">
+      <li><button type="button" data-net="0" aria-pressed="false"><span class="yr">1998</span><span class="nm">LeNet-5</span> <small>(Yann LeCun and colleagues)</small>
+        <span class="chips"><span>depth <b>5</b> weight layers</span><span>params <b>~60k</b></span><span>ImageNet <b>n/a</b></span></span>
+        <p>Read handwritten digits on bank cheques. It set the pattern still used today: conv → pool → conv → pool → fully-connected. ImageNet didn't exist yet.</p></button></li>
+      <li><button type="button" data-net="1" aria-pressed="false"><span class="yr">2012</span><span class="nm">AlexNet</span> <small>(Krizhevsky, Sutskever, Hinton)</small>
+        <span class="chips"><span>depth <b>8</b></span><span>params <b>~61M</b></span><span>top-5 error <b>15.3%</b></span></span>
+        <p>Won the ImageNet contest (ILSVRC-2012) against a runner-up at 26.2%. It used ReLU, dropout and two gaming GPUs. This was the moment deep learning took over computer vision.</p></button></li>
+      <li><button type="button" data-net="2" aria-pressed="false"><span class="yr">2014</span><span class="nm">VGG-16</span> <small>(Oxford's Visual Geometry Group)</small>
+        <span class="chips"><span>depth <b>16</b></span><span>params <b>~138M</b></span><span>2nd in ILSVRC-2014 classification</span></span>
+        <p>Very simple and very regular: only 3×3 convs, doubling the channels after every pool. Deeper was better, but it was huge and slow.</p></button></li>
+      <li><button type="button" data-net="3" aria-pressed="false"><span class="yr">2015</span><span class="nm">ResNet-50</span> <small>(Kaiming He and colleagues, Microsoft Research)</small>
+        <span class="chips"><span>depth <b>50</b> (and 152)</span><span>params <b>~25.6M</b></span><span>top-5 error <b>3.57%</b> (ensemble incl. ResNet-152)</span></span>
+        <p>Added skip connections, so networks with 50, 101, even 152 layers could finally train well. It is deeper than VGG but has about 5 times fewer parameters, and it won ILSVRC-2015.</p></button></li>
+    </ol>
+
+    <h2>Why plain deep networks got stuck</h2>
+    <p>VGG showed that deeper is better, so why not 50 or 100 layers? People tried, and something odd happened: a plain 56-layer network did <em>worse</em> than a 20-layer one, even on its own training data. The learning signal (the gradient) had to squeeze back through every layer, and it faded or blew up on the way. Try it yourself below. This is a real calculation, not a drawing.</p>
+
+    <figure class="viz" id="viz-res">
+      <div class="viz-head"><h3>Plain stack vs residual stack: gradient flow</h3><span class="badge">Simulation</span></div>
+      <div class="viz-stage">
+        <canvas id="res-canvas" aria-label="Top: two lanes of layers, a plain network and a residual network with skip arcs over every layer, each layer coloured by how much gradient reaches it. Bottom: a chart with layer number across and gradient size on a log scale up, one line for the plain network and one for the residual network, with a shaded healthy band between 0.1 and 10."></canvas>
+        <span class="viz-hint">Gradient flows right → left</span>
+      </div>
+      <div class="controls">
+        <label class="control"><span class="row"><span>Depth (layers)</span> <output></output></span>
+          <input type="range" id="res-n" min="2" max="60" step="1" value="30"></label>
+        <label class="control"><span class="row"><span>Weight size σ</span> <output data-digits="2"></output></span>
+          <input type="range" id="res-sigma" min="0.5" max="2" step="0.05" value="1" data-digits="2"></label>
+        <div class="control">
+          <label class="row" for="res-act">Activation</label>
+          <select id="res-act">
+            <option value="sigmoid">sigmoid</option>
+            <option value="tanh">tanh</option>
+            <option value="relu">ReLU</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="res-go">▶ Send the gradient back</button>
+          <button class="btn ghost" id="res-seed">🎲 New random weights</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat" id="res-plain-stat">Plain: gradient at layer 1 <b id="res-plain">–</b></span>
+        <span class="stat" id="res-res-stat">Residual: gradient at layer 1 <b id="res-res">–</b></span>
+        <span class="stat">Residual ÷ plain <b id="res-ratio">–</b></span>
+      </div>
+      <p class="challenge" id="ch-res"><span>Challenge: can a plain network be rescued <em>without</em> skips? With <strong>at least 50 layers</strong>, find an activation and weight size where the <strong>plain</strong> network's layer-1 gradient stays between <strong>0.1× and 10×</strong>. (Hint: the right starting weights for ReLU, from the ANN track.) Then notice how much easier the residual one was.</span></p>
+      <figcaption><strong>Simulated</strong>, but computed for real: each layer has 64 neurons and random Gaussian weights, the input is random, and the gradient is backpropagated exactly. The value at the last layer is 1 by definition. Green bars and the shaded band mean "healthy" (between 0.1 and 10), faded bars mean the gradient has vanished, and red means it has exploded.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>LeNet sets the recipe.</strong> Conv layers find strokes, pooling shrinks the picture, and fully-connected layers at the end decide which digit it is. Every network after it follows the same shape: the picture gets <em>smaller</em> while the number of channels gets <em>bigger</em>.</li>
+      <li><strong>AlexNet scales it up.</strong> Bigger photos (227×227 colour), bigger first filters (11×11 with stride 4), a <span class="term" data-def="Rectified Linear Unit: output = max(0, x). Its slope is exactly 1 for positive inputs, so gradients don't shrink as they pass through, unlike sigmoid.">ReLU</span> after every layer, and GPUs to train it. Most of its ~61M parameters sit in the last three fully-connected layers.</li>
+      <li><strong>VGG makes it regular and deep.</strong> Only 3×3 convs, stacked two or three at a time, with the channels doubling after each pool (64 → 128 → 256 → 512). Simple to understand and to copy, but its first fully-connected layer alone has 102.8M weights.</li>
+      <li><strong>Going deeper stops working.</strong> Beyond about 20 layers, plain networks got <em>worse</em>, even on training data. The gradient that tells early layers how to improve had to pass through every layer, getting multiplied each time, and it faded (or exploded) along the way.</li>
+      <li><strong>ResNet adds a shortcut.</strong> Each block computes <var>F</var>(<var>x</var>) and then <em>adds the input back</em>: output = <var>F</var>(<var>x</var>) + <var>x</var>. That <span class="term" data-def="A connection that carries a block's input around the block and adds it to the block's output: y = F(x) + x. Also called a residual or shortcut connection.">skip connection</span> lets the gradient flow straight through, while the block only has to learn the small <em>change</em> (the <span class="term" data-def="What is left over: the difference between what a block should output and its input. A residual block learns only this difference, F(x) = y − x.">residual</span>) to make.</li>
+      <li><strong>Lighter and deeper.</strong> ResNet also swaps the giant fully-connected layers for a global average pool, and uses cheap 1×1 convs to squeeze channels inside each block. The result is 50 layers with ~25.6M parameters, against VGG's 16 layers with ~138M.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p><strong>Where VGG-16's parameters live.</strong> After the last pool, the picture is 7×7×512. The first fully-connected layer connects all of that to 4,096 neurons:</p>
+      <div class="formula">7 · 7 · 512 · 4,096 + 4,096 = 102,764,544</div>
+      <p>That single layer is about <strong>74%</strong> of VGG-16's 138,357,544 parameters. ResNet-50 instead averages each 7×7 map down to one number (2,048 numbers in all), and its only fully-connected layer has 2,048 · 1,000 + 1,000 = <strong>2,049,000</strong> parameters.</p>
+      <p><strong>Shapes through AlexNet's first layer</strong> (from <a href="conv-arithmetic.html">Conv Arithmetic</a>): ⌊(227 − 11) / 4⌋ + 1 = <strong>55</strong>. The paper says the input is 224×224, but (224 − 11) / 4 + 1 gives 54.25. The numbers only work with 227 (or with padding), which is a famous little puzzle in that paper.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"More parameters means a better network."</strong> VGG-16 has over 5 times as many parameters as ResNet-50 but is clearly less accurate. How the layers are <em>arranged</em> (depth, skip connections, where the weights go) matters more than the raw count. Another one: <strong>"deep networks failed because they overfit."</strong> No. The 56-layer plain network was worse even on its <em>training</em> data, which is a training problem, not an overfitting one.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths of the skip</h3>
+      <p>Write a block as <var>y</var> = <var>x</var> + <var>F</var>(<var>x</var>). Its Jacobian is <var>I</var> + ∂<var>F</var>/∂<var>x</var>, so the gradient going back is</p>
+      <div class="formula">∂<var>L</var>/∂<var>x</var> = ∂<var>L</var>/∂<var>y</var> · (<var>I</var> + ∂<var>F</var>/∂<var>x</var>)</div>
+      <p>Through <var>N</var> plain layers the gradient is a product of <var>N</var> Jacobians, so it scales roughly like (typical gain)<sup><var>N</var></sup>, which vanishes or explodes exponentially. With skips the identity term <var>I</var> always passes ∂<var>L</var>/∂<var>y</var> through untouched, so expanding the product gives a direct path from the loss to every layer.</p>
+      <p><strong>About the simulation:</strong> plain layers compute <var>h</var> ← φ(<var>W</var><var>h</var>), and residual layers compute <var>h</var> ← <var>h</var> + φ(<var>W</var><var>h</var>) / √<var>N</var>, with <var>W</var><sub><var>ij</var></sub> ~ 𝒩(0, σ²/64). The 1/√<var>N</var> scaling stands in for batch normalisation, which real ResNets use to keep each branch small. Without it, adding 60 unnormalised ReLU branches makes the residual stack blow up too. We report ‖∂<var>L</var>/∂<var>h</var><sub>1</sub>‖ ÷ ‖∂<var>L</var>/∂<var>h</var><sub><var>N</var></sub>‖ for a random loss direction. For a plain ReLU net, σ = √2 ≈ 1.41 (He initialisation) keeps the gradient roughly steady on average, which is why that challenge is winnable. Even then, a finite network drifts from seed to seed (try 🎲), while the residual net stays in a much narrower range for every setting.</p>
+      <p><strong>Bottleneck blocks.</strong> ResNet-50's blocks go 1×1 (squeeze 256 → 64), 3×3 (64 → 64), 1×1 (expand 64 → 256). That's 16,384 + 36,864 + 16,384 = 69,632 weights (70,400 with batch norm). Two plain 3×3 convs at 256 channels would need 1,179,648.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>ResNet-50 is still the default "backbone" in countless systems: the camera app that sorts your photos, research models from Bangladeshi universities that spot rice-leaf diseases in a phone photo (many start from a pretrained ResNet), and medical tools that screen chest X-rays. Skip connections spread far beyond CNNs too. Every Transformer block, including the ones inside ChatGPT, adds its input back exactly like a ResNet block (you'll see this in the Transformer track).</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+from torchvision import models
+
+count = lambda m: sum(p.numel() for p in m.parameters())
+print(count(models.vgg16()))      # 138,357,544
+print(count(models.resnet50()))   # 25,557,032
+print(count(models.alexnet()))    # 61,100,840 (torchvision's AlexNet uses 64/192 channels, so it differs a little from the 2012 paper)
+
+class Bottleneck(nn.Module):
+    """A ResNet-50 block: squeeze, think, expand, then ADD THE INPUT BACK."""
+    def __init__(self, c=256, mid=64):
+        super().__init__()
+        self.f = nn.Sequential(
+            nn.Conv2d(c, mid, 1, bias=False), nn.BatchNorm2d(mid), nn.ReLU(),
+            nn.Conv2d(mid, mid, 3, padding=1, bias=False), nn.BatchNorm2d(mid), nn.ReLU(),
+            nn.Conv2d(mid, c, 1, bias=False), nn.BatchNorm2d(c),
+        )
+    def forward(self, x):
+        return torch.relu(self.f(x) + x)      # the skip connection
+
+print(count(Bottleneck()))        # 70,400
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>Which of these networks has the most parameters?</p>
+        <div class="opts">
+          <button class="opt">LeNet-5</button>
+          <button class="opt">AlexNet</button>
+          <button class="opt">VGG-16</button>
+          <button class="opt">ResNet-50</button>
+        </div>
+        <p class="explain">VGG-16 has ~138M, AlexNet ~61M, ResNet-50 ~25.6M and LeNet-5 ~60 thousand. Deepest is not the same as biggest.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Where are most of VGG-16's parameters?</p>
+        <div class="opts">
+          <button class="opt">In the first conv layer, because the image is biggest there.</button>
+          <button class="opt">In the fully-connected layers at the end.</button>
+          <button class="opt">In the pooling layers.</button>
+        </div>
+        <p class="explain">The first fully-connected layer alone has 7·7·512·4096 + 4096 ≈ 102.8M parameters, about three quarters of the network. The first conv layer has just 1,792, and pooling has none.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>What does a skip connection do?</p>
+        <div class="opts">
+          <button class="opt">Adds a block's input to its output, so the signal and gradient can bypass the block.</button>
+          <button class="opt">Skips training for some layers to save time.</button>
+          <button class="opt">Randomly drops layers while the network runs.</button>
+        </div>
+        <p class="explain">y = F(x) + x. The "+ x" is a shortcut lane: the gradient can travel straight back through it, so early layers keep learning.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Before ResNet, a plain 56-layer network did worse than a 20-layer one <em>on its training data</em>. What does that tell us?</p>
+        <div class="opts">
+          <button class="opt">It was overfitting: it memorised the training data too well.</button>
+          <button class="opt">It was hard to train: the deeper network couldn't even fit the data it was trained on.</button>
+          <button class="opt">56 layers is more than computers can handle.</button>
+        </div>
+        <p class="explain">Overfitting would mean great training scores but poor test scores. Doing worse on the training data itself means the optimisation struggled, which is exactly what skip connections fixed.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>The classic CNN shape: <strong>the picture shrinks while channels grow</strong>, then a small classifier sits at the end.</li>
+        <li><strong>LeNet → AlexNet → VGG</strong>: bigger and deeper. VGG's huge fully-connected layers hold ~74% of its 138M parameters.</li>
+        <li><strong>ResNet's skip connection</strong> (y = F(x) + x) is a shortcut lane for the gradient. It made 50–150-layer networks trainable with fewer parameters.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
