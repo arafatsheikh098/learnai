@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Channels &amp; 3D Filters · Architectures · LearnAI</title>
+  <meta name="description" content="Why a CNN filter on a colour photo is really k×k×3: split a rickshaw-art picture into red, green and blue channels, multiply each by its filter slice, add them into one feature map, then stack many filters and count every parameter.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    #cf-canvas { height: 470px; }
+    @media (max-width: 900px) { #cf-canvas { height: 440px; } }
+    @media (max-width: 640px) { #cf-canvas { height: 700px; } }
+    #cf-block { height: 300px; }
+    @media (max-width: 640px) { #cf-block { height: 280px; } }
+    .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+    .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+    .swatch[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+    #cf-calc, #cf-formula-live { font-family: var(--mono); font-size: .8rem; }
+    #cf-pformula { margin: 0; border-radius: 0; border-top: 1px solid var(--line); font-size: 1.05rem; }
+    #cf-pformula .eq { white-space: nowrap; }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/channels-filters.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="channels-filters">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Channels &amp; 3D Filters</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A colour photo is three stacked grids (red, green, blue), so each filter is a small stack too: it looks at all three at once, adds them into <em>one</em> feature map, and a layer with N filters makes N maps.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Explain why a "3×3 filter" on a colour image really has 3×3×3 = 27 weights.</li>
+        <li>Say how many feature maps come out of a layer, and why that doesn't depend on the input.</li>
+        <li>Count a conv layer's parameters in your head: <code>k·k·C<sub>in</sub>·C<sub>out</sub> + C<sub>out</sub></code>.</li>
+      </ul>
+    </div>
+    <p>The <a href="../dl/cnn.html">intro CNN lesson</a> used black-and-white drawings: one number per pixel. Real photos have three numbers per pixel, and the layers deeper in a network have dozens or hundreds. This lesson shows what a filter does with all of them.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>A rickshaw painter in Old Dhaka mixes every colour on the back panel from three tins: red, green and blue (in screens, these are the three primary colours of light). Look closely at any spot of the painting and you could write down how much of each tin went into it.</p>
+      <p>A computer stores a photo exactly like that: three grids of numbers called <strong>channels</strong>, one per tin. A filter that wants to find, say, "red petals" needs its own small grid for <em>each</em> tin. It needs to say "lots of red here, and <em>not</em> much green or blue", and then add those three judgements into one score.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-cf">
+      <div class="viz-head"><h3>One 3D filter, three channels, one map</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="cf-canvas" aria-label="The colour picture on the left is split into red, green and blue channel grids. Each channel is multiplied by its own 3 by 3 slice of the filter, giving three partial maps. The three partial maps plus a bias are added into a single output feature map on the right. Purple output cells mean a strong positive response, amber a negative one."></canvas>
+        <span class="viz-hint">Tap any pixel to see its sum</span>
+      </div>
+      <div class="controls">
+        <div class="control">
+          <label class="row" for="cf-scene">Picture</label>
+          <select id="cf-scene">
+            <option value="rickshaw">Rickshaw-art panel</option>
+            <option value="flag">Flag of Bangladesh</option>
+            <option value="draw">Draw your own</option>
+          </select>
+          <span class="row" style="margin-top:6px">Paint colour (draws on the picture)</span>
+          <div class="swatches" id="cf-swatches" role="group" aria-label="Paint colours"></div>
+        </div>
+        <div class="control">
+          <label class="row" for="cf-pattern">Filter shape (same shape in each slice)</label>
+          <select id="cf-pattern">
+            <option value="centre">Centre only (a 1×1 look)</option>
+            <option value="blur">Blur (average of 3×3)</option>
+            <option value="vert">Vertical edge</option>
+            <option value="horiz">Horizontal edge</option>
+          </select>
+          <label class="row" style="margin-top:6px"><span>Bias <var>b</var></span> <output data-digits="2"></output></label>
+          <input type="range" id="cf-b" min="-1" max="1" step="0.05" value="0" data-digits="2" aria-label="Bias">
+        </div>
+        <label class="control"><span class="row"><span><span style="color:var(--bad);font-weight:600">Red</span> slice weight</span> <output data-digits="2"></output></span>
+          <input type="range" id="cf-wr" min="-1" max="1" step="0.25" value="1" data-digits="2"></label>
+        <label class="control"><span class="row"><span><span style="color:var(--good);font-weight:600">Green</span> slice weight</span> <output data-digits="2"></output></span>
+          <input type="range" id="cf-wg" min="-1" max="1" step="0.25" value="1" data-digits="2"></label>
+        <label class="control"><span class="row"><span><span style="color:var(--c1);font-weight:600">Blue</span> slice weight</span> <output data-digits="2"></output></span>
+          <input type="range" id="cf-wb" min="-1" max="1" step="0.25" value="1" data-digits="2"></label>
+      </div>
+      <div class="readout" id="cf-calc" aria-live="polite">–</div>
+      <div class="readout">
+        <span class="stat" id="cf-t-red">Red flower <b>–</b></span>
+        <span class="stat" id="cf-t-other">Everything else <b>–</b></span>
+        <span class="stat">Weights in this filter <b>3×3×3 = 27</b></span>
+      </div>
+      <p class="challenge" id="ch-cf"><span>Challenge: build a <strong>red-only detector</strong>. On the rickshaw-art panel, the output must be <strong>0.5 or more</strong> inside the red flower and <strong>0.1 or less</strong> everywhere that has no red at all, including the yellow sun and the white bird. The two readouts above test your filter on that panel, whichever picture you're looking at.</span></p>
+      <figcaption>The filter has one 3×3 slice per colour channel. Each slice is multiplied with its own channel. The three results are added (plus the bias) into a <strong>single</strong> map. Colour goes in, but one plain grid of numbers comes out.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>A colour picture is three grids.</strong> Every pixel stores three numbers: how much red, green and blue light. Split them apart and you get three <span class="term" data-def="One 'sheet' of numbers in an image or feature map. A colour photo has 3 channels (red, green, blue). A layer with 64 filters outputs 64 channels.">channels</span>, each a plain grid like the black-and-white drawings from the intro lesson. The picture's shape is height × width × 3.</li>
+      <li><strong>The filter has a slice for each channel.</strong> A "3×3 filter" on a colour image is really 3×3×<strong>3</strong>: one 3×3 slice for red, one for green, one for blue. Its depth always matches the input's number of channels. Nobody writes the last 3 because it's forced.</li>
+      <li><strong>Multiply each slice with its own channel.</strong> At each position, the red slice looks at the red grid, the green slice at the green grid, and the blue slice at the blue grid. Each gives a number, just like in the intro lesson.</li>
+      <li><strong>Add them into one number.</strong> The three numbers plus a <span class="term" data-def="One extra learned number added to a filter's output at every position. It shifts how easily the filter 'fires'.">bias</span> are summed. So one filter at one spot gives <em>one</em> number, and sliding it everywhere gives <em>one</em> <span class="term" data-def="The grid of outputs from sliding one filter across the input. High values mark where the filter's pattern appears.">feature map</span>. The colours are mixed together by the filter's choice of weights.</li>
+      <li><strong>Many filters, many maps.</strong> A real layer has many filters, each with its own weights: one might love red, one green edges, one dark spots. N filters give N maps, stacked into a new block of height × width × N. That block is the next layer's input, and N is its number of channels.</li>
+      <li><strong>Count the weights.</strong> Each filter has k·k·C<sub>in</sub> weights and one bias. With C<sub>out</sub> filters, the layer has <code>k·k·C<sub>in</sub>·C<sub>out</sub> + C<sub>out</sub></code> <span class="term" data-def="The numbers a network learns during training: weights and biases.">parameters</span>. Notice the picture's height and width are not in that formula. The same filters work on a tiny thumbnail or a huge photo.</li>
+    </ol>
+
+    <h2>Many filters → a block of maps</h2>
+    <figure class="viz" id="viz-cf-block">
+      <div class="viz-head"><h3>Stack filters, count parameters</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="cf-block" aria-label="A 3D drawing: on the left the input block of channels, in the middle one small filter cube, and on the right the output block made by stacking one feature map per filter. The block gets deeper as you add filters."></canvas>
+      </div>
+      <div class="formula" id="cf-pformula" aria-live="polite">–</div>
+      <div class="controls">
+        <label class="control"><span class="row"><span>Kernel size <var>k</var></span> <output></output></span>
+          <input type="range" id="cf-k" min="1" max="7" step="2" value="3"></label>
+        <label class="control"><span class="row"><span>Input channels C<sub>in</sub></span> <output></output></span>
+          <input type="range" id="cf-cin" min="1" max="64" step="1" value="3"></label>
+        <label class="control"><span class="row"><span>Filters C<sub>out</sub></span> <output></output></span>
+          <input type="range" id="cf-cout" min="1" max="64" step="1" value="8"></label>
+      </div>
+      <div class="readout">
+        <span class="stat">Weights <b id="cf-weights">–</b></span>
+        <span class="stat">Biases <b id="cf-biases">–</b></span>
+        <span class="stat">Total <b id="cf-total">–</b></span>
+        <span class="stat">Output shape <b id="cf-shape">–</b></span>
+      </div>
+      <figcaption>With 3 input channels the input block shows the picture's real red, green and blue channels, and every output map is a real convolution of the picture: map 1 uses your filter from above, the rest use random filters (that's what an untrained layer looks like). With other channel counts the blocks are drawn plain, because there is no real data to show.</figcaption>
+    </figure>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p><strong>One output number.</strong> Take the centre-only filter with slice weights red +1, green −1, blue −1 and bias 0. On a red petal pixel (R, G, B) = (0.90, 0.12, 0.15), and on the yellow sun (1.00, 0.85, 0.10):</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Pixel</th><th>Red part + green part + blue part + bias</th><th>Output</th></tr></thead>
+        <tbody>
+          <tr><td>Red petal</td><td>0.90 − 0.12 − 0.15 + 0</td><td><strong>0.63</strong></td></tr>
+          <tr><td>Yellow sun</td><td>1.00 − 0.85 − 0.10 + 0</td><td><strong>0.05</strong></td></tr>
+          <tr><td>White bird</td><td>0.95 − 0.95 − 0.92 + 0</td><td><strong>−0.92</strong></td></tr>
+        </tbody>
+      </table></div>
+      <p>Yellow has lots of red in it too, but the "minus green" part cancels it out. That's the trick a single channel can't do.</p>
+      <p><strong>Counting a real layer.</strong> The first layer of VGG-16 has 64 filters of 3×3 on an RGB photo: 3 × 3 × 3 × 64 = 1,728 weights, plus 64 biases = <strong>1,792 parameters</strong>. Its output is 64 maps, so the next layer's filters are 3×3×<strong>64</strong> each.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"A conv layer runs each filter on each channel separately, so 3 channels and 8 filters give 24 maps."</strong> No: each filter covers <em>all</em> input channels at once and adds them up, so 8 filters give exactly <strong>8</strong> maps, whether the input had 3 channels or 300. (There is a special variant that keeps channels apart, called a depthwise convolution, but a normal conv layer always mixes them.)</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths, and the 1×1 convolution</h3>
+      <p>For an input <var>X</var> with <var>C</var><sub>in</sub> channels, output channel <var>o</var> at position (<var>i</var>, <var>j</var>) is</p>
+      <div class="formula"><var>Y</var><sub><var>o</var></sub>[<var>i</var>, <var>j</var>] = <var>b</var><sub><var>o</var></sub> + Σ<sub><var>c</var>=1..<var>C</var><sub>in</sub></sub> Σ<sub><var>u</var>, <var>v</var></sub> <var>W</var><sub><var>o</var>, <var>c</var></sub>[<var>u</var>, <var>v</var>] · <var>X</var><sub><var>c</var></sub>[<var>i</var>+<var>u</var>, <var>j</var>+<var>v</var>]</div>
+      <p>So the weight tensor has shape <var>C</var><sub>out</sub> × <var>C</var><sub>in</sub> × <var>k</var> × <var>k</var> (PyTorch's order). The multiply-adds per output pixel are <var>k</var>²·<var>C</var><sub>in</sub>, and for the whole layer <var>H</var><sub>out</sub>·<var>W</var><sub>out</sub>·<var>k</var>²·<var>C</var><sub>in</sub>·<var>C</var><sub>out</sub>.</p>
+      <p><strong>1×1 convolutions.</strong> Set <var>k</var> = 1 and the filter looks at a single pixel, but through <em>all</em> its channels. It's a little recipe applied at every pixel: "take 0.5 of channel 1, minus 0.2 of channel 7, …". Our "centre only" filter shape is exactly this for 3 channels. 1×1 convs are used to change the number of channels cheaply: squeezing 256 channels down to 64 costs 1·1·256·64 + 64 = 16,448 parameters, versus 147,520 for a 3×3 doing the same. ResNet's "bottleneck" blocks do exactly this before and after their 3×3 conv.</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>Colour really matters in some jobs. A model grading mangoes at a Rajshahi packing house must tell ripe yellow-orange from unripe green. A model reading traffic lights at a Chattogram junction must tell red from green. Their very first filters learn exactly the kind of colour recipes you built above. Satellite images used for flood mapping often have more than 3 channels (near-infrared, for instance), and the same formula just uses a bigger C<sub>in</sub>.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+img = torch.rand(1, 3, 12, 12)                  # batch, RGB channels, H, W
+
+layer = nn.Conv2d(in_channels=3, out_channels=8, kernel_size=3, padding=1)
+print(layer.weight.shape)    # torch.Size([8, 3, 3, 3])  -&gt; 8 filters, each 3x3x3
+print(layer(img).shape)      # torch.Size([1, 8, 12, 12]) -&gt; 8 maps
+print(sum(p.numel() for p in layer.parameters()))   # 3*3*3*8 + 8 = 224
+
+# A hand-made "red only" 1x1 filter: +1 red, -1 green, -1 blue
+red = nn.Conv2d(3, 1, kernel_size=1)
+with torch.no_grad():
+    red.weight[:] = torch.tensor([1., -1., -1.]).view(1, 3, 1, 1)
+    red.bias.zero_()
+
+vgg_first = nn.Conv2d(3, 64, 3, padding=1)
+sum(p.numel() for p in vgg_first.parameters())      # 1792
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>A 5×5 filter runs over an RGB photo. How many weights does that one filter have (not counting the bias)?</p>
+        <div class="opts">
+          <button class="opt">25</button>
+          <button class="opt">75</button>
+          <button class="opt">15</button>
+          <button class="opt">125</button>
+        </div>
+        <p class="explain">5 × 5 × 3 = 75. The filter has one 5×5 slice for each of the three colour channels.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>An input has 16 channels and the layer has 32 filters. How many feature maps come out?</p>
+        <div class="opts">
+          <button class="opt">16</button>
+          <button class="opt">512 (16 × 32)</button>
+          <button class="opt">32</button>
+          <button class="opt">48 (16 + 32)</button>
+        </div>
+        <p class="explain">One filter gives one map, because it adds up across all 16 input channels. 32 filters give 32 maps.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>A layer takes 64 channels in and has 128 filters of size 3×3. How many parameters does it have?</p>
+        <div class="opts">
+          <button class="opt">73,856</button>
+          <button class="opt">1,152</button>
+          <button class="opt">8,320</button>
+          <button class="opt">589,824</button>
+        </div>
+        <p class="explain">3 · 3 · 64 · 128 = 73,728 weights, plus 128 biases = 73,856.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>If you feed the same layer a bigger photo (say 224×224 instead of 32×32), what happens to its number of parameters?</p>
+        <div class="opts">
+          <button class="opt">It grows with the number of pixels.</button>
+          <button class="opt">It stays exactly the same; only the output maps get bigger.</button>
+          <button class="opt">It shrinks, because the filter covers a smaller share of the image.</button>
+        </div>
+        <p class="explain">Height and width aren't in k·k·C<sub>in</sub>·C<sub>out</sub> + C<sub>out</sub>. The same small filters slide over however many pixels there are.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>A colour image is <strong>H × W × 3</strong>. A filter is always as deep as its input: <strong>k × k × C<sub>in</sub></strong>.</li>
+        <li>One filter → <strong>one</strong> map (it adds across channels). <strong>N filters → N maps</strong>, which become the next layer's channels.</li>
+        <li>Parameters = <strong>k·k·C<sub>in</sub>·C<sub>out</sub> + C<sub>out</sub></strong>, and the image size isn't in it.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

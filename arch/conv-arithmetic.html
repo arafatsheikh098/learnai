@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conv Arithmetic · Architectures · LearnAI</title>
+  <meta name="description" content="Work out a convolution's output size: slide a kernel over a zero-padded grid with your own input size, kernel, stride and padding, and watch the formula out = ⌊(n + 2p − k) / s⌋ + 1 fill in live.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📐</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    #ca-canvas { height: 400px; }
+    @media (max-width: 900px) { #ca-canvas { height: 380px; } }
+    @media (max-width: 560px) { #ca-canvas { height: 460px; } }
+    #ca-formula { margin: 0; border-radius: 0; border-top: 1px solid var(--line); font-size: 1.05rem; line-height: 1.8; }
+    #ca-formula .eq { white-space: nowrap; }
+    body.mode-deep .controls .control.deep { display: flex; }
+    .controls .control.deep { border-left: 3px solid var(--c4); padding-left: 10px; }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/conv-arithmetic.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="conv-arithmetic">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Conv Arithmetic</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>How big a convolution's output is depends on just four numbers (input size, kernel size, stride and padding), and one short formula ties them together.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Predict the output size of any convolution before you run it.</li>
+        <li>Pick the padding that keeps a picture the same size, or the stride that halves it.</li>
+        <li>Spot when a stride "doesn't fit" and the last column is quietly skipped.</li>
+      </ul>
+    </div>
+    <p>In the <a href="../dl/cnn.html">intro CNN lesson</a> you slid a 3×3 filter over a 16×16 drawing and got a 14×14 feature map. Why 14? And how do real networks shrink a 224×224 photo down to 7×7 on purpose? That is what this lesson is about.</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>You have a big paper map of Chattogram and a small cardboard frame. You lay the frame on the map's top-left corner and count the tea stalls you can see through it. Then you slide it along and count again, all the way across, row by row. Every count goes into a new, smaller table.</p>
+      <p>How many counts you end up with depends on four things. How big is the map? How big is the frame? How far do you jump each time (one block, or two)? And did you tape a strip of blank paper around the edges so the frame can hang over Patenga beach and the hill tracts at the border? Those are exactly <strong>input size</strong>, <strong>kernel size</strong>, <strong>stride</strong> and <strong>padding</strong>.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-ca">
+      <div class="viz-head"><h3>Slide the window, count the outputs</h3><span class="badge">Interactive</span></div>
+      <div class="viz-stage">
+        <canvas id="ca-canvas" aria-label="Left or top: the input grid with a ring of zero padding around it, and the kernel window drawn as an amber square. Right or bottom: the output grid, which fills in one cell for every place the window lands. Cells the window can never reach because of the stride are hatched in red."></canvas>
+        <span class="viz-hint">Tap an output cell to see its window</span>
+      </div>
+      <div class="formula" id="ca-formula" aria-live="polite">–</div>
+      <div class="controls">
+        <label class="control"><span class="row"><span>Input size <var>n</var></span> <output></output></span>
+          <input type="range" id="ca-n" min="4" max="32" step="1" value="8"></label>
+        <label class="control"><span class="row"><span>Kernel size <var>k</var></span> <output></output></span>
+          <input type="range" id="ca-k" min="1" max="7" step="1" value="3"></label>
+        <label class="control"><span class="row"><span>Stride <var>s</var></span> <output></output></span>
+          <input type="range" id="ca-s" min="1" max="4" step="1" value="1"></label>
+        <label class="control"><span class="row"><span>Padding <var>p</var></span> <output></output></span>
+          <input type="range" id="ca-p" min="0" max="5" step="1" value="0"></label>
+        <label class="control deep"><span class="row"><span>Dilation <var>d</var> (Detailed)</span> <output></output></span>
+          <input type="range" id="ca-d" min="1" max="3" step="1" value="1"></label>
+        <div class="btn-row">
+          <button class="btn" id="ca-play">▶ Slide</button>
+          <button class="btn ghost" id="ca-step">Step</button>
+          <button class="btn ghost" id="ca-valid">"Valid" (no padding)</button>
+          <button class="btn ghost" id="ca-same">"Same" (keep size)</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span class="stat">Output <b id="ca-out">–</b></span>
+        <span class="stat">Window positions <b id="ca-pos">–</b></span>
+        <span class="stat" id="ca-left-stat">Leftover <b id="ca-left">–</b></span>
+        <span class="stat">Size change <b id="ca-change">–</b></span>
+      </div>
+      <p class="challenge" id="ch-ca"><span>Challenge: a phone photo has been shrunk to <strong>32×32</strong>. Using a <strong>3×3 kernel</strong>, set the stride and padding so the output is <strong>exactly 16×16</strong>. (Set the input size to 32 first.)</span></p>
+      <figcaption>Each output cell is one place the window landed. Grey cells with a 0 are padding. Red hatching marks input the window never reaches, because the last jump would fall off the edge.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>The window must fit.</strong> A 3×3 window on an 8-wide row can start at positions 1 to 6, and then it bumps into the edge. So you get 8 − 3 + 1 = 6 outputs. A bigger <span class="term" data-def="The small grid of weights that slides over the input. Its width (k) decides how many pixels it looks at in one go. Also called a filter.">kernel</span> fits fewer times, so the output shrinks more.</li>
+      <li><strong>Padding adds a border of zeros.</strong> <span class="term" data-def="Extra rings of zeros added around the input before sliding the kernel. One ring on each side is padding 1.">Padding</span> tapes a ring of zeros around the picture. With padding 1, a 3×3 window can sit over the edge, so the edge pixels get looked at as often as the middle ones and the size stops shrinking.</li>
+      <li><strong>Stride is the jump.</strong> <span class="term" data-def="How many cells the kernel moves between one position and the next. Stride 2 skips every other position and roughly halves the output size.">Stride</span> 1 moves the window one cell at a time. Stride 2 jumps two cells, so it lands only about half as often and the output is roughly half as wide. It is the cheap way to shrink a picture.</li>
+      <li><strong>Leftovers are dropped.</strong> If the last jump would land the window partly off the edge, that position simply doesn't happen. The formula rounds <em>down</em>, and the last column (or row) of the input is never used. The red hatching in the playground shows this.</li>
+      <li><strong>"Same" and "valid".</strong> <span class="term" data-def="'Valid' padding means no padding: only positions where the kernel fits fully inside, so the output shrinks. 'Same' padding adds just enough zeros that, with stride 1, the output is the same size as the input.">"Valid" padding</span> means no padding at all, so the map shrinks by k − 1. "Same" padding adds (k − 1) / 2 zeros on each side, so with stride 1 the output size equals the input size. For a 3×3 kernel that's padding 1; for 5×5 it's padding 2.</li>
+      <li><strong>Put it together.</strong> Add the padding to both sides, take away the kernel, divide by the stride (rounding down), and add one for the starting position:
+        <div class="formula"><var>out</var> = ⌊(<var>n</var> + 2<var>p</var> − <var>k</var>) / <var>s</var>⌋ + 1</div>
+        The same rule works for the height. Most layers use square inputs and kernels, so one number is enough.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example</h3>
+      <p>Five layers you will actually meet. Check each with the formula, or set them up in the playground (inputs above 32 won't fit the sliders, so do the last one by hand).</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th><var>n</var>, <var>k</var>, <var>s</var>, <var>p</var></th><th>Working</th><th>Output</th></tr></thead>
+        <tbody>
+          <tr><td>32, 3, 1, 1</td><td>(32 + 2 − 3) / 1 + 1 = 31 + 1</td><td><strong>32</strong>, "same": size kept</td></tr>
+          <tr><td>32, 3, 2, 1</td><td>⌊31 / 2⌋ + 1 = 15 + 1</td><td><strong>16</strong>, halved</td></tr>
+          <tr><td>32, 5, 1, 0</td><td>(32 − 5) / 1 + 1 = 27 + 1</td><td><strong>28</strong>, LeNet's first layer</td></tr>
+          <tr><td>8, 3, 2, 0</td><td>⌊5 / 2⌋ + 1 = 2 + 1</td><td><strong>3</strong>, with 1 column left over</td></tr>
+          <tr><td>224, 7, 2, 3</td><td>⌊223 / 2⌋ + 1 = 111 + 1</td><td><strong>112</strong>, ResNet's first layer</td></tr>
+        </tbody>
+      </table></div>
+      <p>The 8-wide row with stride 2 is the sneaky one: the window lands at columns 1, 3 and 5 (covering up to column 7). The next jump would need columns 7 to 9, but there is no column 9, so column 8 is never seen.</p>
+    </div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Stride 2 always halves the size exactly."</strong> Only when the numbers line up. A 7×7 input with a 3×3 kernel, stride 2 and padding 1 gives ⌊6 / 2⌋ + 1 = <strong>4</strong>, not 3.5 and not 3. Sizes are whole numbers, and the formula's rounding decides which way it goes. That's why architects love input sizes like 32, 64 and 224 that divide cleanly.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths, including dilation</h3>
+      <p>A <em>dilated</em> kernel spreads its taps out with gaps of <var>d</var> − 1 between them, so a 3×3 kernel with dilation 2 covers a 5×5 area while still having only 9 weights. Its effective size is <var>k′</var> = <var>d</var>(<var>k</var> − 1) + 1, and the general formula (the one in the PyTorch docs) is:</p>
+      <div class="formula"><var>out</var> = ⌊(<var>n</var> + 2<var>p</var> − <var>d</var>(<var>k</var> − 1) − 1) / <var>s</var>⌋ + 1</div>
+      <p>With <var>d</var> = 1 this is the simple formula again. The number of padded cells that are never visited is (<var>n</var> + 2<var>p</var> − <var>k′</var>) mod <var>s</var>, the remainder that the floor throws away. "Same" padding for stride 1 needs 2<var>p</var> = <var>k′</var> − 1, which only works out evenly for odd <var>k′</var>. That's one reason almost every CNN uses odd kernels: 1, 3, 5, 7. Try the Dilation slider above: 3×3 with <var>d</var> = 2 and <var>p</var> = 2 keeps a 32×32 input at 32×32.</p>
+      <p>Height and width are independent: a 3×5 kernel on a 32×64 input uses the formula once with (32, 3) and once with (64, 5).</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>When a model reads a Bangla number plate from a CCTV camera on the Dhaka–Chattogram highway, the first thing that happens is resizing the frame to a fixed size like 224×224. Every layer after that was designed with this formula so the shapes line up exactly. Get one padding wrong and the whole network crashes with a "size mismatch" error. Every deep learning engineer has seen that message!</p>
+    </div>
+
+    <details class="code"><summary>For coders: the same idea in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+x = torch.randn(1, 3, 32, 32)                    # batch, channels, H, W
+
+nn.Conv2d(3, 8, kernel_size=3, stride=1, padding=1)(x).shape   # (1, 8, 32, 32)  "same"
+nn.Conv2d(3, 8, kernel_size=3, stride=2, padding=1)(x).shape   # (1, 8, 16, 16)  halved
+nn.Conv2d(3, 8, kernel_size=5)(x).shape                        # (1, 8, 28, 28)  "valid"
+nn.Conv2d(3, 8, kernel_size=3, padding="same")(x).shape        # (1, 8, 32, 32)  stride 1 only
+nn.Conv2d(3, 8, kernel_size=3, dilation=2, padding=2)(x).shape # (1, 8, 32, 32)  k' = 5
+
+def out_size(n, k, s=1, p=0, d=1):
+    return (n + 2 * p - d * (k - 1) - 1) // s + 1
+
+out_size(224, 7, s=2, p=3)    # 112
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="1">
+        <p>A 28×28 image goes through a 3×3 convolution with stride 1 and no padding. What size comes out?</p>
+        <div class="opts">
+          <button class="opt">28×28</button>
+          <button class="opt">26×26</button>
+          <button class="opt">25×25</button>
+          <button class="opt">14×14</button>
+        </div>
+        <p class="explain">(28 + 0 − 3) / 1 + 1 = 26. Without padding, a 3×3 window loses one cell on each side.</p>
+      </div>
+      <div class="q" data-answer="2">
+        <p>You use a 5×5 kernel with stride 1. How much padding keeps a 32×32 input at 32×32?</p>
+        <div class="opts">
+          <button class="opt">0</button>
+          <button class="opt">1</button>
+          <button class="opt">2</button>
+          <button class="opt">5</button>
+        </div>
+        <p class="explain">"Same" padding is (k − 1) / 2 = 2. Check: (32 + 4 − 5) / 1 + 1 = 32.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>A 10×10 input, a 3×3 kernel, stride 2, no padding. What happens?</p>
+        <div class="opts">
+          <button class="opt">The output is 4×4, and the last column and row of the input are never visited.</button>
+          <button class="opt">The output is 4.5×4.5.</button>
+          <button class="opt">PyTorch refuses to run it.</button>
+        </div>
+        <p class="explain">⌊(10 − 3) / 2⌋ + 1 = ⌊3.5⌋ + 1 = 4. The leftover half-step is dropped without any warning, so column 10 is never covered.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Why do most CNNs pad their 3×3 convolutions with 1?</p>
+        <div class="opts">
+          <button class="opt">The zeros add useful information about the picture.</button>
+          <button class="opt">So the size doesn't shrink every layer, and edge pixels get looked at as often as middle ones.</button>
+          <button class="opt">Because padding makes the layer have fewer weights.</button>
+        </div>
+        <p class="explain">The zeros carry no information. They just give the window room at the edges, so you can stack dozens of layers without the picture melting away to nothing. The number of weights doesn't change.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li><strong>out = ⌊(n + 2p − k) / s⌋ + 1</strong>: add padding, take away the kernel, divide by the stride, add one.</li>
+        <li><strong>"Same"</strong> padding (p = (k − 1) / 2, stride 1) keeps the size; <strong>"valid"</strong> (p = 0) shrinks it by k − 1.</li>
+        <li><strong>Stride 2</strong> roughly halves the size. If it doesn't divide evenly, the leftover edge is silently skipped.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
