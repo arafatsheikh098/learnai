@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vision Transformer (ViT) · Architectures · LearnAI</title>
+  <meta name="description" content="See how a Vision Transformer reads a picture: cut the image into patches, line them up like words, flatten and project them, add positions and a [CLS] token, then let a Transformer classify it. Includes a live token counter and a CNN vs ViT comparison.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧩</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    #vit-canvas { height: 470px; touch-action: pan-y; }
+    #att-canvas { height: 420px; touch-action: pan-y; }
+    @media (max-width: 620px) { #vit-canvas { height: 600px; } #att-canvas { height: 380px; } }
+    .vit-step { padding: 10px 16px; font-size: .92rem; border-bottom: 1px solid var(--line); min-height: 3.2em; }
+    .vit-steps .btn { padding: 4px 10px; font-size: .8rem; }
+    .cmp th:first-child, .cmp td:first-child { font-weight: 700; color: var(--ink-2); }
+  </style>
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="js/vision-transformer.js" defer></script>
+</head>
+<body data-course="arch" data-page="lesson" data-lesson="vision-transformer">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <div class="lesson-meta" data-auto></div>
+    <h1>Vision Transformer (ViT)</h1>
+
+    <p class="tldr"><strong>In one sentence</strong>A Vision Transformer cuts a picture into small square patches, treats each patch like a word, and feeds this "sentence of patches" into an ordinary Transformer encoder, with a special [CLS] token at the front that collects the final answer.</p>
+    <div class="goals"><strong>You'll be able to:</strong>
+      <ul>
+        <li>Walk an image through the ViT pipeline: patches → flatten → linear projection → positions + [CLS] → Transformer → class.</li>
+        <li>Compute the number of tokens, (H/P)·(W/P) + 1, and see why smaller patches cost much more.</li>
+        <li>Compare CNNs and ViTs: what each assumes, what each needs, and where each shines.</li>
+      </ul>
+    </div>
+
+    <p>In the CNN track you slid small filters across images (<a href="conv-arithmetic.html">conv arithmetic</a>) and stacked them into famous networks (<a href="cnn-architectures.html">LeNet → ResNet</a>). In this Transformer track you learned to process <em>sentences</em>. The 2020 paper <em>"An Image is Worth 16x16 Words"</em> asked a bold question: what if we just turn the image into a sentence?</p>
+
+    <h2>Think of it like…</h2>
+    <div class="callout analogy"><span class="label">Everyday analogy</span>
+      <p>You're on the phone describing a photo of a boat on the Karnaphuli to a friend who can't see it. You cut the photo into 196 stamp-sized squares and read them out in order, like reading a book: "square 1: blue sky… square 87: red boat… square 120: river". Each square comes with its number, so your friend knows where it belongs.</p>
+      <p>Your friend is the Transformer. Unlike a CNN, which looks through a small window and slowly widens it, your friend can compare <em>any</em> square with <em>any</em> other square straight away: "the red bit in square 87 sits right above the water in square 120, so it's probably a boat". The [CLS] token is your friend's notepad, where the final answer gets written.</p>
+    </div>
+
+    <h2>Play with it</h2>
+    <figure class="viz" id="viz-vit">
+      <div class="viz-head"><h3>From picture to a sentence of patches</h3><span class="badge">Interactive</span></div>
+      <div class="controls" style="border-top:0;border-bottom:1px solid var(--line)">
+        <label class="control" style="min-width:190px"><span class="row">Image (drawn by code)</span>
+          <select id="vit-img" aria-label="Choose image"><option value="boat">Boat on the Karnaphuli</option><option value="mango">A ripe mango</option><option value="rickshaw">A cycle rickshaw</option></select></label>
+        <label class="control"><span class="row">Patch size P <output id="vit-p-out" data-manual>32 × 32</output></span>
+          <input type="range" id="vit-p" min="0" max="6" step="1" value="2" aria-label="Patch size: 112, 56, 32, 28, 16, 14 or 8 pixels"></label>
+      </div>
+      <div class="controls vit-steps" style="border-top:0;border-bottom:1px solid var(--line)">
+        <div class="btn-row" id="vit-steps" role="group" aria-label="Pipeline steps">
+          <button class="btn" data-step="1" aria-pressed="true">1 Cut</button>
+          <button class="btn ghost" data-step="2">2 Line up</button>
+          <button class="btn ghost" data-step="3">3 Flatten + project</button>
+          <button class="btn ghost" data-step="4">4 Positions + [CLS]</button>
+          <button class="btn ghost" data-step="5">5 Transformer → class</button>
+        </div>
+      </div>
+      <p class="vit-step" id="vit-step" aria-live="polite">–</p>
+      <div class="viz-stage">
+        <canvas id="vit-canvas" aria-label="On one side, the image with a patch grid. On the other, the patches lined up in reading order like words in a sentence. Later steps turn each patch into a vector, add position numbers and a [CLS] token at the front, and wrap the sequence in a Transformer encoder."></canvas>
+      </div>
+      <div class="controls">
+        <div class="btn-row"><button class="btn ghost" id="vit-back">◀ Back</button><button class="btn" id="vit-next">Next step ▶</button><button class="btn ghost" id="vit-replay">Replay line-up</button></div>
+      </div>
+      <div class="readout">
+        <span class="stat">Patch grid <b id="vit-grid">–</b></span>
+        <span class="stat good">Tokens <b id="vit-tokens">–</b></span>
+        <span class="stat">Numbers per patch <b id="vit-nums">–</b></span>
+        <span class="stat">Attention pairs (tokens²) <b id="vit-pairs">–</b></span>
+      </div>
+      <div class="readout">
+        <span class="stat">Prediction (illustrative) <b id="vit-pred">–</b></span>
+        <span class="stat">Challenge progress <b id="vit-prog">–</b></span>
+      </div>
+      <p class="challenge" id="ch-vit"><span>Challenge: ViT-B/16 reads a 224 × 224 image as exactly <strong>197 tokens</strong>. Set the patch size to get that number, then <strong>halve the patch size</strong>. How many times more attention pairs does the model now have to compute?</span></p>
+      <figcaption>The pictures are drawn by code (no downloads), so everything works offline. Each patch is flattened to P·P·3 numbers (red, green and blue for every pixel) and projected to 768 numbers, ViT-Base's width. The class probabilities in step 5 are <strong>illustrative</strong>: there is no trained ViT running on this page.</figcaption>
+    </figure>
+
+    <figure class="viz" id="viz-att">
+      <div class="viz-head"><h3>What does [CLS] look at?</h3><span class="badge">Illustrative</span></div>
+      <div class="controls" style="border-top:0;border-bottom:1px solid var(--line)">
+        <label class="control" style="min-width:190px"><span class="row">Image</span>
+          <select id="att-img" aria-label="Choose image"><option value="boat">Boat on the Karnaphuli</option><option value="mango">A ripe mango</option><option value="rickshaw">A cycle rickshaw</option></select></label>
+        <label class="control"><span class="row">Layer <output></output></span><input type="range" id="att-layer" min="1" max="12" step="1" value="1"></label>
+      </div>
+      <div class="viz-stage">
+        <canvas id="att-canvas" aria-label="The image divided into 14 by 14 patches. Bright patches receive more attention from the [CLS] token; faded patches receive less."></canvas>
+      </div>
+      <div class="readout">
+        <span class="stat" id="att-share-stat">[CLS] attention on the object <b id="att-share">–</b></span>
+        <span class="stat">Object covers <b id="att-objn">–</b></span>
+        <span class="stat">Tapped patch <b id="att-pick">tap a patch</b></span>
+        <span class="stat">Even share would be <b id="att-uniform">–</b></span>
+      </div>
+      <p class="challenge" id="ch-att"><span>Challenge: in early layers [CLS] spreads its attention almost evenly. Find a layer where [CLS] puts <strong>more than half</strong> of its attention on the patches that contain the object.</span></p>
+      <figcaption><strong>Illustrative, not from a trained model.</strong> We compute these weights from how much of each 16 × 16 patch the object covers, sharpened more in later layers. That mimics a pattern researchers often see in trained ViTs, where later layers focus on the object, but real attention maps are messier and differ from head to head.</figcaption>
+    </figure>
+
+    <h2>How it works, step by step</h2>
+    <ol class="steps">
+      <li><strong>Cut into patches.</strong> Split the H × W image into a grid of P × P <span class="term" data-def="A small square piece of an image, e.g. 16 × 16 pixels. A Vision Transformer treats each patch like one word.">patches</span>. A 224 × 224 image with P = 16 gives 14 × 14 = 196 patches.</li>
+      <li><strong>Flatten.</strong> Unroll each patch into one long list: 16 × 16 pixels × 3 colours = 768 numbers.</li>
+      <li><strong>Project.</strong> Multiply every flattened patch by the same learned matrix to get its <span class="term" data-def="The vector a patch becomes after the shared linear projection: the image version of a word embedding.">patch embedding</span>, a vector of D numbers (768 in ViT-Base). This plays the role of the embedding table for words.</li>
+      <li><strong>Add positions.</strong> Add a learned position vector to each patch, so the model knows patch 1 is top-left and patch 196 is bottom-right. (Shuffle the patches without this, and the model couldn't tell.)</li>
+      <li><strong>Prepend [CLS].</strong> Put an extra learned token, <span class="term" data-def="A special extra token placed at the start of the sequence. It has no image content; through attention it gathers a summary of the whole input, which is used for the final classification.">[CLS]</span>, at the front. Now there are 196 + 1 = 197 tokens.</li>
+      <li><strong>Transformer encoder.</strong> Run the 197 tokens through 12 ordinary encoder blocks (attention + feed-forward, with add &amp; norm), exactly like BERT. Every patch can attend to every other patch, starting from the very first layer.</li>
+      <li><strong>Classify.</strong> Take [CLS]'s final vector and pass it through a small head (a linear layer) to get one score per class, then softmax.</li>
+    </ol>
+
+    <div class="example">
+      <h3>✍️ Worked example: ViT-B/16 on a 224 × 224 image</h3>
+      <div class="table-wrap"><table>
+        <tbody>
+          <tr><td><strong>Patches</strong></td><td>(224 ÷ 16) × (224 ÷ 16) = 14 × 14 = <strong>196</strong></td></tr>
+          <tr><td><strong>Tokens</strong></td><td>196 + 1 [CLS] = <strong>197</strong></td></tr>
+          <tr><td><strong>Numbers per patch</strong></td><td>16 × 16 × 3 = 768 → projected to D = 768</td></tr>
+          <tr><td><strong>Projection weights</strong></td><td>768 × 768 + 768 bias = 590,592</td></tr>
+          <tr><td><strong>Position table</strong></td><td>197 × 768 = 151,296</td></tr>
+          <tr><td><strong>Encoder</strong></td><td>12 layers × 7,087,872 (the same block as BERT-base) = 85,054,464</td></tr>
+          <tr><td><strong>Total</strong></td><td>about <strong>86 million</strong> parameters</td></tr>
+          <tr><td><strong>Attention pairs per head</strong></td><td>197² = 38,809</td></tr>
+        </tbody>
+      </table></div>
+      <p>Halve the patch size to P = 8 and you get 28 × 28 = 784 patches, so 785 tokens and 785² = 616,225 pairs: about <strong>16 times</strong> more attention work for 4 times more tokens. That's why ViTs use fairly big patches.</p>
+    </div>
+
+    <h3>CNN vs ViT</h3>
+    <div class="table-wrap"><table class="cmp">
+      <thead><tr><th></th><th>CNN (e.g. ResNet)</th><th>Vision Transformer</th></tr></thead>
+      <tbody>
+        <tr><td>Basic operation</td><td>Small filters slide across the image (convolution)</td><td>Attention between all patches</td></tr>
+        <tr><td>What one layer sees</td><td>A small neighbourhood; the view grows with depth (<a href="receptive-field.html">receptive field</a>)</td><td>The whole image, from layer 1</td></tr>
+        <tr><td>Built-in assumptions</td><td>Nearby pixels belong together; a pattern means the same thing anywhere</td><td>Very few; it must learn them from data</td></tr>
+        <tr><td>Data needed</td><td>Works well with moderate datasets</td><td>Shines after pre-training on very large datasets</td></tr>
+        <tr><td>Cost as images grow</td><td>Grows in proportion to the number of pixels</td><td>Grows with the square of the number of patches</td></tr>
+        <tr><td>Famous examples</td><td>LeNet, AlexNet, VGG, ResNet</td><td>ViT-B/16, DeiT, the image encoder in CLIP</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout myth"><span class="label">Common mix-up</span>
+      <p><strong>"Transformers made CNNs obsolete."</strong> Not really. The original ViT paper found that, trained only on a mid-sized dataset like ImageNet, ViTs did a bit worse than similar-sized ResNets, because CNNs come with helpful built-in assumptions. ViTs pulled ahead when pre-trained on much bigger datasets (14 to 300 million images). Today many strong vision models mix ideas from both.</p>
+    </div>
+
+    <div class="deep"><span class="deep-tag">Detailed mode</span>
+      <h3>The maths</h3>
+      <p>Reshape the image <var>x</var> ∈ ℝ<sup><var>H</var>×<var>W</var>×<var>C</var></sup> into <var>N</var> = <var>HW</var>/<var>P</var>² flattened patches <var>x</var><sub>p</sub><sup><var>i</var></sup> ∈ ℝ<sup><var>P</var>²<var>C</var></sup>. Then</p>
+      <div class="formula"><var>z</var><sub>0</sub> = [ <var>x</var><sub>cls</sub>; <var>x</var><sub>p</sub><sup>1</sup><var>E</var>; … ; <var>x</var><sub>p</sub><sup><var>N</var></sup><var>E</var> ] + <var>E</var><sub>pos</sub>, &nbsp; <var>E</var> ∈ ℝ<sup>(<var>P</var>²<var>C</var>)×<var>D</var></sup>, <var>E</var><sub>pos</sub> ∈ ℝ<sup>(<var>N</var>+1)×<var>D</var></sup></div>
+      <div class="formula"><var>z</var><sub>ℓ</sub>′ = <var>z</var><sub>ℓ−1</sub> + MSA(LN(<var>z</var><sub>ℓ−1</sub>)), &nbsp; <var>z</var><sub>ℓ</sub> = <var>z</var><sub>ℓ</sub>′ + MLP(LN(<var>z</var><sub>ℓ</sub>′)), &nbsp; <var>y</var> = LN(<var>z</var><sub><var>L</var></sub><sup>0</sup>)</div>
+      <p>The patch projection is exactly a <strong>convolution</strong> with kernel size <var>P</var> and stride <var>P</var>, with <var>D</var> output channels. Using the conv arithmetic formula, ⌊(224 − 16)/16⌋ + 1 = 14 outputs per side. That's how PyTorch implements it (below).</p>
+      <p><strong>Token count</strong> <var>N</var> + 1 = (<var>H</var>/<var>P</var>)(<var>W</var>/<var>P</var>) + 1, and attention costs grow with (<var>N</var>+1)². Fine-tuning at a higher resolution with the same <var>P</var> gives more patches, so the learned position table is resized by 2D interpolation. ViT sizes: Base (12 layers, <var>D</var> 768, 12 heads, MLP 3072, ~86M), Large (24 layers, <var>D</var> 1024, 16 heads, ~307M) and Huge (32 layers, <var>D</var> 1280, 16 heads, ~632M).</p>
+    </div>
+
+    <div class="callout real"><span class="label">Where you meet this in real life</span>
+      <p>The image side of CLIP, which links pictures and text and helped kick off modern image generators, is usually a ViT. ViT-style models are used to sort medical scans, to read satellite images (for example, mapping flood water during the monsoon), and in phone apps that recognise plants or products. Multimodal chatbots that can "see" your photo typically turn it into patch tokens in just this way, then feed those tokens to a language model.</p>
+    </div>
+
+    <details class="code"><summary>For coders: the ViT front end in PyTorch</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+class PatchEmbed(nn.Module):
+    def __init__(self, img=224, patch=16, chans=3, dim=768):
+        super().__init__()
+        self.n = (img // patch) ** 2                                       # 196
+        self.proj = nn.Conv2d(chans, dim, kernel_size=patch, stride=patch)  # = flatten + linear
+        self.cls = nn.Parameter(torch.zeros(1, 1, dim))
+        self.pos = nn.Parameter(torch.zeros(1, self.n + 1, dim))
+
+    def forward(self, x):                                    # (B, 3, 224, 224)
+        x = self.proj(x).flatten(2).transpose(1, 2)          # (B, 196, 768)
+        cls = self.cls.expand(x.size(0), -1, -1)             # (B, 1, 768)
+        return torch.cat([cls, x], dim=1) + self.pos         # (B, 197, 768)
+
+tokens = PatchEmbed()(torch.randn(2, 3, 224, 224))
+print(tokens.shape)                                          # torch.Size([2, 197, 768])
+
+# Then a standard encoder, and classify from token 0 ([CLS]):
+layer = nn.TransformerEncoderLayer(768, 12, 3072, activation="gelu", batch_first=True, norm_first=True)
+encoder = nn.TransformerEncoder(layer, num_layers=12)
+logits = nn.Linear(768, 1000)(encoder(tokens)[:, 0])        # (2, 1000)
+
+# Or ready-made: torchvision.models.vit_b_16(weights="IMAGENET1K_V1")
+</code></pre>
+    </details>
+
+    <h2>Quick check</h2>
+    <div class="quiz">
+      <div class="q" data-answer="2">
+        <p>A 384 × 384 image with patch size 16. How many tokens go into the Transformer (including [CLS])?</p>
+        <div class="opts">
+          <button class="opt">197</button>
+          <button class="opt">384</button>
+          <button class="opt">577</button>
+          <button class="opt">24</button>
+        </div>
+        <p class="explain">384 ÷ 16 = 24 patches per side, so 24 × 24 = 576 patches, plus 1 [CLS] = 577.</p>
+      </div>
+      <div class="q" data-answer="0">
+        <p>What is the [CLS] token for?</p>
+        <div class="opts">
+          <button class="opt">It's an extra learned token whose final vector gathers a summary of the image and is used to classify it.</button>
+          <button class="opt">It's the top-left patch of the image.</button>
+          <button class="opt">It marks the end of the image.</button>
+        </div>
+        <p class="explain">[CLS] holds no pixels. Through 12 layers of attention it collects information from all the patches, and the classifier reads only its final vector.</p>
+      </div>
+      <div class="q" data-answer="1">
+        <p>Why do ViTs need position embeddings?</p>
+        <div class="opts">
+          <button class="opt">To make the image brighter.</button>
+          <button class="opt">Attention by itself ignores order, so without them the model couldn't tell where each patch came from.</button>
+          <button class="opt">To reduce the number of patches.</button>
+        </div>
+        <p class="explain">Same story as with words (see Positional Encoding): attention treats its inputs as an unordered set, so a shuffled image would look identical without position information.</p>
+      </div>
+      <div class="q" data-answer="3">
+        <p>When does a ViT usually beat a similar-sized CNN?</p>
+        <div class="opts">
+          <button class="opt">When there are only a few hundred training images.</button>
+          <button class="opt">Always, on every task.</button>
+          <button class="opt">Never.</button>
+          <button class="opt">When it is pre-trained on a very large dataset, so it can learn what CNNs have built in.</button>
+        </div>
+        <p class="explain">CNNs build in useful assumptions (locality, translation). A ViT has to learn them, which takes lots of data. With enough pre-training it matches or beats CNNs.</p>
+      </div>
+      <p class="quiz-score"></p>
+    </div>
+
+    <section class="takeaways"><h2>🧠 Remember this</h2>
+      <ul>
+        <li>ViT = <strong>image → patches → flatten → project → + positions + [CLS] → Transformer encoder → classify</strong>.</li>
+        <li><strong>Tokens = (H/P)·(W/P) + 1</strong>: 224 × 224 with P = 16 gives 197. Halving P gives ~4× the tokens and ~16× the attention pairs.</li>
+        <li>ViT-B/16: 12 layers, width 768, 12 heads, about <strong>86M</strong> parameters.</li>
+        <li>CNNs have helpful built-in assumptions. ViTs see globally from layer 1 but need <strong>lots of data</strong>.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>
