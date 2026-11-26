@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architectures · LearnAI</title>
+  <meta name="description" content="A free, visual course on the three architecture families behind modern AI: MLPs, CNNs and Transformers. Count every weight, follow every tensor shape and see each block at work, with interactive visuals.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <style>
+    .ar-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: center; padding: 8px 0 4px; }
+    .ar-hero h1 { font-size: clamp(1.9rem, 4.5vw, 2.6rem); margin: .1em 0 .3em; }
+    .ar-hero .lead { font-size: 1.08rem; color: var(--ink-2); }
+    .ar-fam { width: 100%; height: auto; max-height: 250px; }
+    .ar-fam text { font: 700 11px var(--font); fill: var(--ink-2); text-anchor: middle; }
+    .ar-fam .panel { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; }
+    .ar-fam .glow { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; opacity: 0; }
+    .ar-fam .edge { stroke: var(--muted); stroke-width: 1; opacity: .5; }
+    .ar-fam .node { fill: var(--surface); stroke: var(--c4); stroke-width: 1.8; }
+    .ar-fam .node.in { stroke: var(--c1); }
+    .ar-fam .node.out { stroke: var(--c2); }
+    .ar-fam .map { fill: var(--surface); stroke: var(--c1); stroke-width: 1.4; }
+    .ar-fam .map.m2 { stroke: var(--c4); }
+    .ar-fam .map.m3 { stroke: var(--c2); }
+    .ar-fam .kern { fill: var(--accent); opacity: .55; }
+    .ar-fam .blk { fill: var(--surface-2); stroke: var(--ink-2); stroke-width: 1.2; }
+    .ar-fam .blk.att { stroke: var(--accent); }
+    .ar-fam .tok { fill: var(--surface); stroke: var(--c1); stroke-width: 1.4; }
+    .ar-fam .arc { fill: none; stroke: var(--accent); stroke-width: 1.4; opacity: .7; }
+    .ar-fam .lbl { font-weight: 600; font-size: 8px; fill: var(--ink-2); }
+    .ar-fam .fam { animation: ar-dim 7.5s ease-in-out infinite; }
+    .ar-fam .fam .glow { animation: ar-glow 7.5s ease-in-out infinite; }
+    .ar-fam .f2, .ar-fam .f2 .glow { animation-delay: 2.5s; }
+    .ar-fam .f3, .ar-fam .f3 .glow { animation-delay: 5s; }
+    .ar-fam .kern { animation: ar-slide 2.5s steps(4) infinite; }
+    .ar-fam .arc { stroke-dasharray: 4 3; animation: ar-flow 1.2s linear infinite; }
+    @keyframes ar-dim { 0%, 33% { opacity: 1; } 40%, 93% { opacity: .42; } 100% { opacity: 1; } }
+    @keyframes ar-glow { 0%, 33% { opacity: 1; } 40%, 93% { opacity: 0; } 100% { opacity: 1; } }
+    @keyframes ar-slide { 0% { transform: translate(0, 0); } 100% { transform: translate(32px, 0); } }
+    @keyframes ar-flow { to { stroke-dashoffset: -14; } }
+    .prereq { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .92rem; }
+    .fam-table td:first-child { font-weight: 700; white-space: nowrap; }
+    @media (max-width: 700px) { .ar-hero { grid-template-columns: 1fr; } .ar-fam { max-height: 210px; } }
+  </style>
+</head>
+<body data-course="arch" data-page="home">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <section class="ar-hero">
+      <div>
+        <p style="margin:0;color:var(--accent);font-weight:700">Course 3 · 13 lessons · about 2½ hours</p>
+        <h1>Architectures: open up the models 🏗️</h1>
+        <p class="lead">Almost every famous AI model is built from three families of designs: the <strong>MLP</strong>, the <strong>CNN</strong> and the <strong>Transformer</strong>. In this course you'll take each one apart, follow one input through every block, and count every weight and every shape along the way.</p>
+      </div>
+      <svg class="ar-fam" viewBox="0 0 330 200" role="img" aria-label="Three small diagrams that light up in turn: an MLP drawn as columns of connected circles, a CNN drawn as a stack of feature maps shrinking in size with a small filter sliding across the first one, and a Transformer block drawn as a row of tokens linked by attention arcs under stacked attention and feed-forward boxes.">
+        <!-- 1. MLP -->
+        <g class="fam f1">
+          <rect class="panel" x="4" y="8" width="102" height="160" rx="10"/>
+          <rect class="glow" x="4" y="8" width="102" height="160" rx="10"/>
+          <g>
+            <line class="edge" x1="28" y1="52" x2="55" y2="40"/><line class="edge" x1="28" y1="52" x2="55" y2="75"/><line class="edge" x1="28" y1="52" x2="55" y2="110"/>
+            <line class="edge" x1="28" y1="88" x2="55" y2="40"/><line class="edge" x1="28" y1="88" x2="55" y2="75"/><line class="edge" x1="28" y1="88" x2="55" y2="110"/>
+            <line class="edge" x1="28" y1="124" x2="55" y2="40"/><line class="edge" x1="28" y1="124" x2="55" y2="75"/><line class="edge" x1="28" y1="124" x2="55" y2="110"/>
+            <line class="edge" x1="55" y1="40" x2="82" y2="70"/><line class="edge" x1="55" y1="40" x2="82" y2="106"/>
+            <line class="edge" x1="55" y1="75" x2="82" y2="70"/><line class="edge" x1="55" y1="75" x2="82" y2="106"/>
+            <line class="edge" x1="55" y1="110" x2="82" y2="70"/><line class="edge" x1="55" y1="110" x2="82" y2="106"/>
+            <line class="edge" x1="55" y1="145" x2="82" y2="70"/><line class="edge" x1="55" y1="145" x2="82" y2="106"/>
+            <line class="edge" x1="28" y1="52" x2="55" y2="145"/><line class="edge" x1="28" y1="88" x2="55" y2="145"/><line class="edge" x1="28" y1="124" x2="55" y2="145"/>
+          </g>
+          <circle class="node in" cx="28" cy="52" r="8"/><circle class="node in" cx="28" cy="88" r="8"/><circle class="node in" cx="28" cy="124" r="8"/>
+          <circle class="node" cx="55" cy="40" r="8"/><circle class="node" cx="55" cy="75" r="8"/><circle class="node" cx="55" cy="110" r="8"/><circle class="node" cx="55" cy="145" r="8"/>
+          <circle class="node out" cx="82" cy="70" r="8"/><circle class="node out" cx="82" cy="106" r="8"/>
+        </g>
+        <!-- 2. CNN -->
+        <g class="fam f2">
+          <rect class="panel" x="114" y="8" width="102" height="160" rx="10"/>
+          <rect class="glow" x="114" y="8" width="102" height="160" rx="10"/>
+          <rect class="map" x="120" y="58" width="40" height="56" rx="3"/>
+          <rect class="map" x="124" y="54" width="40" height="56" rx="3"/>
+          <rect class="map" x="128" y="50" width="40" height="56" rx="3"/>
+          <rect class="kern" x="130" y="52" width="12" height="12" rx="2"/>
+          <rect class="map m2" x="173" y="70" width="18" height="32" rx="2"/>
+          <rect class="map m2" x="176" y="67" width="18" height="32" rx="2"/>
+          <rect class="map m2" x="179" y="64" width="18" height="32" rx="2"/>
+          <rect class="map m2" x="182" y="61" width="18" height="32" rx="2"/>
+          <rect class="map m3" x="204" y="62" width="7" height="7" rx="1.5"/>
+          <rect class="map m3" x="204" y="72" width="7" height="7" rx="1.5"/>
+          <rect class="map m3" x="204" y="82" width="7" height="7" rx="1.5"/>
+          <rect class="map m3" x="204" y="92" width="7" height="7" rx="1.5"/>
+          <text class="lbl" x="165" y="140">feature maps</text>
+        </g>
+        <!-- 3. Transformer -->
+        <g class="fam f3">
+          <rect class="panel" x="224" y="8" width="102" height="160" rx="10"/>
+          <rect class="glow" x="224" y="8" width="102" height="160" rx="10"/>
+          <rect class="blk" x="236" y="22" width="78" height="22" rx="5"/>
+          <text class="lbl" x="275" y="36">feed-forward</text>
+          <rect class="blk att" x="236" y="54" width="78" height="22" rx="5"/>
+          <text class="lbl" x="275" y="68">attention</text>
+          <path class="arc" d="M244 132 Q260 96 276 132"/>
+          <path class="arc" d="M244 132 Q275 82 306 132"/>
+          <path class="arc" d="M260 132 Q283 100 306 132"/>
+          <path class="arc" d="M260 132 Q268 112 276 132"/>
+          <rect class="tok" x="237" y="134" width="14" height="14" rx="3"/>
+          <rect class="tok" x="253" y="134" width="14" height="14" rx="3"/>
+          <rect class="tok" x="269" y="134" width="14" height="14" rx="3"/>
+          <rect class="tok" x="285" y="134" width="14" height="14" rx="3"/>
+          <rect class="tok" x="301" y="134" width="14" height="14" rx="3"/>
+          <line class="edge" x1="275" y1="76" x2="275" y2="88"/><line class="edge" x1="275" y1="44" x2="275" y2="54"/>
+        </g>
+        <text x="55" y="188">MLP</text>
+        <text x="165" y="188">CNN</text>
+        <text x="275" y="188">Transformer</text>
+      </svg>
+    </section>
+
+    <div class="callout tip"><span class="label">Before you start</span>
+      <div class="prereq">
+        <span>📚 <strong>Prerequisites:</strong> the <a href="../ml/index.html">Machine Learning course</a> (models, training data, loss) and the <a href="../dl/index.html">Deep Learning course</a> (neurons, activations, backpropagation).</span>
+        <span>🧮 <strong>No heavy maths needed</strong> in 🌱 Simple mode. Switch to 🔬 Detailed mode (top right) whenever you want the formulas.</span>
+      </div>
+    </div>
+
+    <h2>The three families at a glance</h2>
+    <div class="table-wrap"><table class="fam-table">
+      <thead><tr><th>Family</th><th>Best for</th><th>Key idea</th><th>Famous example</th></tr></thead>
+      <tbody>
+        <tr><td>🧱 MLP</td><td>A fixed list of numbers: a flat's size, floor and age, sensor readings</td><td>Every neuron is wired to every input, layer after layer</td><td>The feed-forward part inside every Transformer block</td></tr>
+        <tr><td>🖼️ CNN</td><td>Grids: photos, Bangla handwriting, X-rays, satellite maps</td><td>One small filter slides over the whole image and reuses the same weights everywhere</td><td>AlexNet (2012) and ResNet (2015), the ImageNet winners</td></tr>
+        <tr><td>🤖 Transformer</td><td>Sequences: sentences, code, audio, even images cut into patches</td><td>Attention: every token looks at every other token and decides which ones matter</td><td>GPT (ChatGPT), BERT and the Vision Transformer (ViT)</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>What you'll learn</h2>
+    <ol class="steps">
+      <li><strong>ANN · MLP (lessons 1–3).</strong> Count every weight in a dense network, build any curve from ReLU "hinges", and see why deep networks once refused to train.</li>
+      <li><strong>CNN (lessons 4–7).</strong> Work out output sizes from kernel, stride and padding, follow colour channels through 3D filters, watch the receptive field grow, and tour LeNet → AlexNet → VGG → ResNet.</li>
+      <li><strong>Transformer (lessons 8–13).</strong> Turn words into tokens and vectors, add position, do self-attention number by number, assemble a full block, then see how GPT writes and how ViT reads images.</li>
+    </ol>
+
+    <h2>Lessons</h2>
+    <ol id="lesson-list" class="lesson-list"></ol>
+
+    <p style="margin-top:22px;color:var(--muted);font-size:.9rem">Stuck on a word? The <a href="glossary.html">Architectures glossary</a> explains every term in plain language. Tip: use <kbd>←</kbd> <kbd>→</kbd> to move between lessons.</p>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architectures Glossary · LearnAI</title>
+  <meta name="description" content="A searchable A–Z glossary of 77 terms from MLPs, CNNs and Transformers, from 1×1 convolution to Xavier initialisation, each explained in plain words with a link to the lesson that teaches it.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script src="manifest.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <style>
+    .g-letters { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 700; }
+    .g-letters a { text-decoration: none; }
+    .g-empty { color: var(--muted); }
+    .g-tracks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .88rem; color: var(--ink-2); margin: 4px 0 0; }
+  </style>
+</head>
+<body data-course="arch" data-page="glossary">
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="lesson">
+    <h1>Architectures Glossary</h1>
+    <p>Every term from all three tracks (MLP, CNN and Transformer) in plain words, A to Z. Each one links to the lesson where you can see it in action.</p>
+    <input class="glossary-search" id="g-search" type="search" placeholder="Search 77 terms… (try &quot;stride&quot; or &quot;attention&quot;)" aria-label="Search the glossary" autocomplete="off">
+    <nav class="g-letters" aria-label="Jump to letter"><a href="#letter-num">0–9</a> <a href="#letter-A">A</a> <a href="#letter-B">B</a> <a href="#letter-C">C</a> <a href="#letter-D">D</a> <a href="#letter-E">E</a> <a href="#letter-F">F</a> <a href="#letter-G">G</a> <a href="#letter-H">H</a> <a href="#letter-I">I</a> <a href="#letter-K">K</a> <a href="#letter-L">L</a> <a href="#letter-M">M</a> <a href="#letter-O">O</a> <a href="#letter-P">P</a> <a href="#letter-Q">Q</a> <a href="#letter-R">R</a> <a href="#letter-S">S</a> <a href="#letter-T">T</a> <a href="#letter-U">U</a> <a href="#letter-V">V</a> <a href="#letter-W">W</a> <a href="#letter-X">X</a></nav>
+    <p class="g-empty" id="g-count" aria-live="polite"></p>
+    <div class="glossary" id="glossary">
+      <section class="g-group" data-letter="#">
+        <h2 class="letter" id="letter-num">0–9</h2>
+        <dl>
+          <div class="g-item"><dt id="1x1-convolution">1×1 convolution</dt><dd>A filter only one pixel wide that mixes the channels at each position without looking at neighbours. A cheap way to shrink or grow the number of channels. <a href="channels-filters.html">Lesson: Channels &amp; 3D Filters →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="A">
+        <h2 class="letter" id="letter-A">A</h2>
+        <dl>
+          <div class="g-item"><dt id="activation-function">Activation function</dt><dd>The bend each neuron applies after its weighted sum (ReLU, tanh, sigmoid…). Without it, a stack of layers would collapse into one straight line. <a href="universal-approximation.html">Lesson: Neurons as Building Blocks →</a></dd></div>
+          <div class="g-item"><dt id="alexnet">AlexNet</dt><dd>The CNN that won the 2012 ImageNet contest by a huge margin, trained on two gaming GPUs with ReLU and dropout. It kicked off the deep learning boom. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+          <div class="g-item"><dt id="attention-score">Attention score</dt><dd>How well one token&#x27;s query matches another token&#x27;s key, found with a dot product. Higher means &quot;pay more attention to that word&quot;. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+          <div class="g-item"><dt id="autoregressive">Autoregressive</dt><dd>Writing one token at a time, where each new token is predicted from all the tokens written so far. That&#x27;s how GPT produces text. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="B">
+        <h2 class="letter" id="letter-B">B</h2>
+        <dl>
+          <div class="g-item"><dt id="batch">Batch</dt><dd>A group of examples processed together. The batch size is the first number in a shape like (32, 784). <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="batch-normalisation-batchnorm">Batch normalisation (BatchNorm)</dt><dd>Re-centring and re-scaling each layer&#x27;s values over a mini-batch so they stay a steady size. It makes deep networks train faster and more reliably. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+          <div class="g-item"><dt id="bias">Bias</dt><dd>One extra learnable number per neuron, added after the weighted sum. It lets a neuron shift its output up or down. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="C">
+        <h2 class="letter" id="letter-C">C</h2>
+        <dl>
+          <div class="g-item"><dt id="causal-mask">Causal mask</dt><dd>A rule inside GPT&#x27;s attention that stops each token from looking at tokens that come after it, so the model can&#x27;t peek at the answer. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+          <div class="g-item"><dt id="channel">Channel</dt><dd>One layer of values in an image or feature map. A colour photo has 3 channels (red, green, blue); deeper CNN layers can have hundreds. <a href="channels-filters.html">Lesson: Channels &amp; 3D Filters →</a></dd></div>
+          <div class="g-item"><dt id="cls-token">CLS token</dt><dd>An extra learnable token added to the start of the sequence. After the Transformer blocks, its vector is used to classify the whole image or sentence. <a href="vision-transformer.html">Lesson: Vision Transformer (ViT) →</a></dd></div>
+          <div class="g-item"><dt id="cnn-convolutional-neural-network">CNN (convolutional neural network)</dt><dd>A network built from convolution layers, so it looks at small patches and reuses the same filters everywhere. The classic choice for images. <a href="conv-arithmetic.html">Lesson: Conv Arithmetic →</a></dd></div>
+          <div class="g-item"><dt id="context-window">Context window</dt><dd>The maximum number of tokens a Transformer can look at in one go. Anything older falls out of its view. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+          <div class="g-item"><dt id="convolution">Convolution</dt><dd>Sliding a small grid of weights (a filter) across an input and taking a weighted sum at every position, which produces a feature map. <a href="conv-arithmetic.html">Lesson: Conv Arithmetic →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="D">
+        <h2 class="letter" id="letter-D">D</h2>
+        <dl>
+          <div class="g-item"><dt id="decoder-only-transformer">Decoder-only Transformer</dt><dd>A Transformer that uses masked self-attention to predict the next token. GPT models are built this way. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+          <div class="g-item"><dt id="dense-layer">Dense layer</dt><dd>A layer where every neuron is connected to every input. Same thing as a fully connected layer or a linear layer (nn.Linear). <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="depth">Depth</dt><dd>How many layers a network has. Extra depth lets later layers fold and reuse what earlier layers made. <a href="universal-approximation.html">Lesson: Neurons as Building Blocks →</a></dd></div>
+          <div class="g-item"><dt id="dot-product">Dot product</dt><dd>Multiply two lists of numbers position by position and add the results. A big dot product means the two vectors point in a similar direction. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="E">
+        <h2 class="letter" id="letter-E">E</h2>
+        <dl>
+          <div class="g-item"><dt id="embedding">Embedding</dt><dd>A learned list of numbers (a vector) that stands for a token. Words with similar meanings end up with similar vectors. <a href="tokens-embeddings.html">Lesson: Tokens &amp; Embeddings →</a></dd></div>
+          <div class="g-item"><dt id="embedding-dimension-d-model">Embedding dimension (d_model)</dt><dd>How many numbers are in each token&#x27;s vector, for example 512 or 768. Every block in the Transformer keeps this width. <a href="tokens-embeddings.html">Lesson: Tokens &amp; Embeddings →</a></dd></div>
+          <div class="g-item"><dt id="exploding-gradient">Exploding gradient</dt><dd>When the gradient grows bigger and bigger as it travels back through the layers, so updates become huge and training blows up. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="F">
+        <h2 class="letter" id="letter-F">F</h2>
+        <dl>
+          <div class="g-item"><dt id="feature">Feature</dt><dd>One input number describing an example, like one pixel&#x27;s brightness or a flat&#x27;s size in square feet. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="feature-map">Feature map</dt><dd>The grid of outputs you get by sliding one filter over the input. Bright spots show where the filter&#x27;s pattern was found. <a href="channels-filters.html">Lesson: Channels &amp; 3D Filters →</a></dd></div>
+          <div class="g-item"><dt id="feed-forward-network-ffn">Feed-forward network (FFN)</dt><dd>The small MLP inside every Transformer block. It works on each token separately, after attention has mixed information between tokens. <a href="transformer-block.html">Lesson: Inside a Transformer Block →</a></dd></div>
+          <div class="g-item"><dt id="filter-kernel">Filter (kernel)</dt><dd>A small grid of learnable weights, such as 3 × 3, that slides over the image looking for one pattern, like an edge or a curve. <a href="conv-arithmetic.html">Lesson: Conv Arithmetic →</a></dd></div>
+          <div class="g-item"><dt id="flatten">Flatten</dt><dd>Unrolling a grid into one long row of numbers. A 28 × 28 image becomes 784 inputs for a dense layer. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="fully-connected-layer">Fully connected layer</dt><dd>Another name for a dense layer: every output neuron is wired to every input number. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="G">
+        <h2 class="letter" id="letter-G">G</h2>
+        <dl>
+          <div class="g-item"><dt id="global-average-pooling">Global average pooling</dt><dd>Averaging each whole feature map down to a single number. Modern CNNs like ResNet use it instead of big dense layers at the end. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+          <div class="g-item"><dt id="gradient">Gradient</dt><dd>How much the loss would change if a value changed slightly. Its size decides how strongly a layer&#x27;s weights get updated. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+          <div class="g-item"><dt id="greedy-decoding">Greedy decoding</dt><dd>Always picking the single most likely next token. Simple, but it often gives repetitive text. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="H">
+        <h2 class="letter" id="letter-H">H</h2>
+        <dl>
+          <div class="g-item"><dt id="he-initialisation">He initialisation</dt><dd>Starting a ReLU layer&#x27;s weights with variance 2 ÷ (number of inputs). The extra ×2 makes up for ReLU zeroing half the signal. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+          <div class="g-item"><dt id="hidden-layer">Hidden layer</dt><dd>Any layer between the input and the output. You choose how many there are and how wide each one is. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="hinge">Hinge</dt><dd>The single corner in a ReLU neuron&#x27;s graph, where it switches from flat to sloped. Each neuron adds one bend to the network&#x27;s curve. <a href="universal-approximation.html">Lesson: Neurons as Building Blocks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="I">
+        <h2 class="letter" id="letter-I">I</h2>
+        <dl>
+          <div class="g-item"><dt id="imagenet">ImageNet</dt><dd>A dataset of over a million labelled photos in 1,000 classes. Its yearly contest (2010–2017) was where AlexNet, VGG and ResNet made their names. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+          <div class="g-item"><dt id="input-layer">Input layer</dt><dd>The first layer, which just holds the data. It has no weights of its own. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="K">
+        <h2 class="letter" id="letter-K">K</h2>
+        <dl>
+          <div class="g-item"><dt id="key">Key</dt><dd>The vector each token shows to others, like a label saying &quot;here&#x27;s what I contain&quot;. Queries are compared against keys. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="L">
+        <h2 class="letter" id="letter-L">L</h2>
+        <dl>
+          <div class="g-item"><dt id="layer-normalisation-layernorm">Layer normalisation (LayerNorm)</dt><dd>Re-scaling each token&#x27;s vector so its numbers have mean 0 and a steady spread. Transformers use it instead of batch norm. <a href="transformer-block.html">Lesson: Inside a Transformer Block →</a></dd></div>
+          <div class="g-item"><dt id="lenet">LeNet</dt><dd>Yann LeCun&#x27;s small CNN from the late 1980s and 1990s that read handwritten digits on bank cheques: the grandparent of modern CNNs. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+          <div class="g-item"><dt id="logits">Logits</dt><dd>The raw scores a model gives every possible next token, before softmax turns them into probabilities. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="M">
+        <h2 class="letter" id="letter-M">M</h2>
+        <dl>
+          <div class="g-item"><dt id="max-pooling">Max pooling</dt><dd>Shrinking a feature map by keeping only the biggest value in each small window, such as 2 × 2. It keeps the strongest signal and halves the width and height. <a href="receptive-field.html">Lesson: Pooling &amp; Receptive Field →</a></dd></div>
+          <div class="g-item"><dt id="mlp-multi-layer-perceptron">MLP (multi-layer perceptron)</dt><dd>A network made only of dense layers with activations in between: the simplest deep network. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="multi-head-attention">Multi-head attention</dt><dd>Running several attention &quot;heads&quot; side by side, each with its own Q, K and V, so different heads can track different relationships. <a href="transformer-block.html">Lesson: Inside a Transformer Block →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="O">
+        <h2 class="letter" id="letter-O">O</h2>
+        <dl>
+          <div class="g-item"><dt id="output-layer">Output layer</dt><dd>The last layer. It has one neuron per answer, for example 10 for the digits ০–৯. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="output-size-formula">Output size formula</dt><dd>For a convolution: out = ⌊(in + 2·padding − kernel) ÷ stride⌋ + 1. For example 28 + 0 − 5 = 23, ÷ 1, + 1 = 24. <a href="conv-arithmetic.html">Lesson: Conv Arithmetic →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="P">
+        <h2 class="letter" id="letter-P">P</h2>
+        <dl>
+          <div class="g-item"><dt id="padding">Padding</dt><dd>Adding a border of extra pixels (usually zeros) around the input, so the filter can sit on the edges and the output doesn&#x27;t shrink as much. <a href="conv-arithmetic.html">Lesson: Conv Arithmetic →</a></dd></div>
+          <div class="g-item"><dt id="parameter">Parameter</dt><dd>Any number the network learns: all the weights plus all the biases. Memory is roughly parameters × 4 bytes. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="patch-embedding">Patch embedding</dt><dd>Cutting an image into small squares (such as 16 × 16 pixels), flattening each one and turning it into a token vector for a Transformer. <a href="vision-transformer.html">Lesson: Vision Transformer (ViT) →</a></dd></div>
+          <div class="g-item"><dt id="pooling">Pooling</dt><dd>Summarising each small window of a feature map with one number (the max or the average), making the map smaller. <a href="receptive-field.html">Lesson: Pooling &amp; Receptive Field →</a></dd></div>
+          <div class="g-item"><dt id="positional-encoding">Positional encoding</dt><dd>Extra numbers added to each token&#x27;s embedding that say where in the sentence it sits. Without them a Transformer can&#x27;t tell word order. <a href="positional-encoding.html">Lesson: Positional Encoding →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="Q">
+        <h2 class="letter" id="letter-Q">Q</h2>
+        <dl>
+          <div class="g-item"><dt id="query">Query</dt><dd>The vector a token uses to ask &quot;what am I looking for?&quot;. It&#x27;s compared against every token&#x27;s key to get attention scores. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="R">
+        <h2 class="letter" id="letter-R">R</h2>
+        <dl>
+          <div class="g-item"><dt id="receptive-field">Receptive field</dt><dd>The patch of the original image that one neuron can &quot;see&quot;. It grows with every convolution and pooling layer. <a href="receptive-field.html">Lesson: Pooling &amp; Receptive Field →</a></dd></div>
+          <div class="g-item"><dt id="relu">ReLU</dt><dd>Rectified Linear Unit: max(0, x). Outputs 0 for negative inputs and the input itself for positive ones. <a href="universal-approximation.html">Lesson: Neurons as Building Blocks →</a></dd></div>
+          <div class="g-item"><dt id="residual-skip-connection">Residual (skip) connection</dt><dd>A shortcut that adds a block&#x27;s input straight to its output (x + F(x)). It gives gradients a direct path back and let ResNet reach 152 layers. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+          <div class="g-item"><dt id="resnet">ResNet</dt><dd>The 2015 ImageNet winner that used residual connections to train networks over 100 layers deep. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="S">
+        <h2 class="letter" id="letter-S">S</h2>
+        <dl>
+          <div class="g-item"><dt id="saturation">Saturation</dt><dd>When a sigmoid or tanh neuron&#x27;s input is so large that its output is stuck at the flat end of the curve, so its slope and gradient are almost zero. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+          <div class="g-item"><dt id="scaled-dot-product-attention">Scaled dot-product attention</dt><dd>Attention where query·key scores are divided by √(key size) before softmax, so the scores don&#x27;t get too large. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+          <div class="g-item"><dt id="self-attention">Self-attention</dt><dd>Every token in a sequence looks at every other token (and itself), and takes a weighted mix of their values. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+          <div class="g-item"><dt id="shape">Shape</dt><dd>The size of each dimension of a block of numbers. (32, 784) means 32 rows (examples) and 784 columns (features). <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="sigmoid">Sigmoid</dt><dd>An S-shaped activation that squashes any number into 0 to 1. Its slope is at most 0.25, which made deep sigmoid networks hard to train. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+          <div class="g-item"><dt id="softmax">Softmax</dt><dd>Turns a list of scores into percentages that add up to 1: bigger scores get a bigger share. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+          <div class="g-item"><dt id="stride">Stride</dt><dd>How many pixels the filter jumps each step. Stride 2 roughly halves the output&#x27;s width and height. <a href="conv-arithmetic.html">Lesson: Conv Arithmetic →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="T">
+        <h2 class="letter" id="letter-T">T</h2>
+        <dl>
+          <div class="g-item"><dt id="tanh">Tanh</dt><dd>An S-shaped activation that squashes any number into −1 to 1. It&#x27;s centred on zero, unlike sigmoid. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+          <div class="g-item"><dt id="temperature">Temperature</dt><dd>A knob that sharpens or flattens the next-token probabilities. Low means safe and predictable, high means creative and random. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+          <div class="g-item"><dt id="token">Token</dt><dd>One piece of text the model reads: a word, part of a word or a symbol. &quot;unhappiness&quot; might be split into &quot;un&quot;, &quot;happi&quot;, &quot;ness&quot;. <a href="tokens-embeddings.html">Lesson: Tokens &amp; Embeddings →</a></dd></div>
+          <div class="g-item"><dt id="tokenizer">Tokenizer</dt><dd>The tool that chops text into tokens and maps each one to an ID number from the vocabulary. <a href="tokens-embeddings.html">Lesson: Tokens &amp; Embeddings →</a></dd></div>
+          <div class="g-item"><dt id="top-k-sampling">Top-k sampling</dt><dd>Picking the next token at random, but only from the k most likely ones, so the text stays sensible but not repetitive. <a href="gpt-generation.html">Lesson: How GPT Writes →</a></dd></div>
+          <div class="g-item"><dt id="transformer">Transformer</dt><dd>An architecture built from blocks of attention plus feed-forward layers, with residual connections and normalisation. It&#x27;s the T in GPT. <a href="transformer-block.html">Lesson: Inside a Transformer Block →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="U">
+        <h2 class="letter" id="letter-U">U</h2>
+        <dl>
+          <div class="g-item"><dt id="universal-approximation-theorem">Universal approximation theorem</dt><dd>The theorem that one hidden layer with enough neurons can get as close as you like to any continuous function on a bounded range. It says nothing about how many neurons that takes. <a href="universal-approximation.html">Lesson: Neurons as Building Blocks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="V">
+        <h2 class="letter" id="letter-V">V</h2>
+        <dl>
+          <div class="g-item"><dt id="value">Value</dt><dd>The information a token hands over once it&#x27;s been attended to. The output is a weighted mix of values. <a href="self-attention-math.html">Lesson: Self-Attention, Number by Number →</a></dd></div>
+          <div class="g-item"><dt id="vanishing-gradient">Vanishing gradient</dt><dd>When the gradient shrinks layer after layer on its way back, so the early layers barely learn. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+          <div class="g-item"><dt id="vgg">VGG</dt><dd>A 2014 CNN family (VGG-16, VGG-19) built only from stacked 3 × 3 convolutions. Simple, deep and about 138 million parameters. <a href="cnn-architectures.html">Lesson: LeNet → AlexNet → VGG → ResNet →</a></dd></div>
+          <div class="g-item"><dt id="vision-transformer-vit">Vision Transformer (ViT)</dt><dd>A Transformer that reads an image as a sequence of patch tokens instead of using convolutions. <a href="vision-transformer.html">Lesson: Vision Transformer (ViT) →</a></dd></div>
+          <div class="g-item"><dt id="vocabulary">Vocabulary</dt><dd>The full list of tokens a model knows, often 30,000 to 100,000+ of them. Each one has its own row in the embedding table. <a href="tokens-embeddings.html">Lesson: Tokens &amp; Embeddings →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="W">
+        <h2 class="letter" id="letter-W">W</h2>
+        <dl>
+          <div class="g-item"><dt id="weight">Weight</dt><dd>A learnable number on one connection that says how much an input matters to a neuron, and in which direction. <a href="mlp-anatomy.html">Lesson: Anatomy of an MLP →</a></dd></div>
+          <div class="g-item"><dt id="weight-sharing">Weight sharing</dt><dd>Using the same filter weights at every position of the image. CNNs need far fewer parameters than dense layers because of it. <a href="channels-filters.html">Lesson: Channels &amp; 3D Filters →</a></dd></div>
+          <div class="g-item"><dt id="width">Width</dt><dd>How many neurons a layer has. A wide shallow network can approximate anything in theory, but may need a huge width. <a href="universal-approximation.html">Lesson: Neurons as Building Blocks →</a></dd></div>
+        </dl>
+      </section>
+      <section class="g-group" data-letter="X">
+        <h2 class="letter" id="letter-X">X</h2>
+        <dl>
+          <div class="g-item"><dt id="xavier-glorot-initialisation">Xavier (Glorot) initialisation</dt><dd>Starting a layer&#x27;s weights with variance 2 ÷ (inputs + outputs), which is 1/n for square layers. It keeps signals a steady size for tanh-like activations. <a href="deep-training.html">Lesson: Why Deep Nets Were Hard to Train →</a></dd></div>
+        </dl>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  "use strict";
+  var input = document.getElementById("g-search");
+  var count = document.getElementById("g-count");
+  if (!input || !count) return;
+  var items = Array.prototype.slice.call(document.querySelectorAll(".g-item"));
+  var groups = Array.prototype.slice.call(document.querySelectorAll(".g-group"));
+  var total = items.length;
+  function filter() {
+    var q = input.value.trim().toLowerCase();
+    var shown = 0;
+    items.forEach(function (it) {
+      var hit = !q || it.textContent.toLowerCase().indexOf(q) !== -1;
+      it.hidden = !hit;
+      if (hit) shown++;
+    });
+    groups.forEach(function (g) { g.hidden = !g.querySelector(".g-item:not([hidden])"); });
+    count.textContent = q ? (shown ? shown + " of " + total + " terms match \u201c" + input.value.trim() + "\u201d" : "No terms match \u201c" + input.value.trim() + "\u201d. Try a shorter word.") : total + " terms";
+  }
+  input.addEventListener("input", filter);
+  filter();
+})();
+</script>
+</body>
+</html>
