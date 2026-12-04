@@ -49,7 +49,7 @@ Each course also has a searchable **glossary**: 203 terms in all.
 - **Hover definitions**: every dotted word shows a one-line meaning.
 - **Progress tracking**: lessons get a ✓ when finished. Progress is saved in your browser (localStorage).
 - **"For coders" boxes**: short scikit-learn / PyTorch versions of each idea.
-- Dark mode, keyboard navigation (<kbd>←</kbd> <kbd>→</kbd>), mobile layout, reduced-motion support.
+- Dark mode, keyboard navigation (<kbd>←</kbd> <kbd>→</kbd>), a hideable lesson sidebar for distraction-free reading (☰ or <kbd>[</kbd>), mobile layout, reduced-motion support.
 
 ## Run locally
 

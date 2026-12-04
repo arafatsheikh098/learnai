@@ -17,7 +17,7 @@
 
   const script = document.currentScript;
   const ROOT = new URL("../../", script.src);           // site root (folder that holds index.html)
-  const KEY = { progress: "learnai:progress", theme: "learnai:theme", mode: "learnai:mode" };
+  const KEY = { progress: "learnai:progress", theme: "learnai:theme", mode: "learnai:mode", nav: "learnai:nav" };
   // Course path, in the order a learner should take them.
   const ORDER = [
     { id: "ml", title: "Machine Learning", emoji: "📈" },
@@ -57,6 +57,8 @@
   const prefersDark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
   const theme = store.get(KEY.theme, prefersDark ? "dark" : "light");
   document.documentElement.dataset.theme = theme;
+  // Desktop reading mode: the lesson sidebar can be hidden; remembered across pages.
+  document.documentElement.classList.toggle("nav-hidden", store.get(KEY.nav, "shown") === "hidden");
 
   function setTheme(t) {
     document.documentElement.dataset.theme = t;
@@ -67,6 +69,26 @@
     document.body.classList.toggle("mode-deep", m === "deep");
     store.set(KEY.mode, m);
     document.dispatchEvent(new CustomEvent("modechange", { detail: { mode: m } }));
+  }
+
+  // ---------- sidebar toggle ----------
+  // Wide screens: hide/show the docked sidebar (persisted). Narrow screens: open/close the drawer.
+  const isNarrow = () => window.matchMedia && matchMedia("(max-width: 900px)").matches;
+  function toggleNav() {
+    if (isNarrow()) document.body.classList.toggle("nav-open");
+    else {
+      const hidden = document.documentElement.classList.toggle("nav-hidden");
+      store.set(KEY.nav, hidden ? "hidden" : "shown");
+    }
+    syncMenuBtn();
+  }
+  function syncMenuBtn() {
+    const btn = document.querySelector(".menu-btn");
+    if (!btn) return;
+    const open = isNarrow() ? document.body.classList.contains("nav-open") : !document.documentElement.classList.contains("nav-hidden");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.setAttribute("aria-label", open ? "Hide lesson list" : "Show lesson list");
+    btn.title = (open ? "Hide lesson list" : "Show lesson list") + " ( [ )";
   }
 
   // ---------- helpers ----------
@@ -240,7 +262,7 @@
     const c = course && window.COURSES && window.COURSES[course];
     const mode = store.get(KEY.mode, "simple");
     const bar = h("header", { class: "topbar" },
-      c ? h("button", { class: "icon-btn menu-btn", "aria-label": "Open lesson list", onclick: () => document.body.classList.toggle("nav-open") }, "☰") : null,
+      c ? h("button", { class: "icon-btn menu-btn", "aria-controls": "sidebar", onclick: toggleNav }, "☰") : null,
       h("a", { class: "brand", href: url("index.html") }, "Learn", h("span", {}, "AI")),
       c ? h("a", { class: "crumb", href: url(`${course}/index.html`), style: "text-decoration:none" }, "/ " + c.title) : null,
       h("div", { class: "spacer" }),
@@ -262,6 +284,8 @@
     );
     document.body.prepend(bar);
     setMode(mode);
+    syncMenuBtn();
+    if (window.matchMedia) matchMedia("(max-width: 900px)").addEventListener("change", syncMenuBtn);
   }
 
   function renderProgressPill(course) {
@@ -300,7 +324,7 @@
     // close mobile drawer when a link is chosen (bind once; the sidebar re-renders on progress changes)
     if (!side.dataset.wired) {
       side.dataset.wired = "1";
-      side.addEventListener("click", (e) => { if (e.target.closest("a")) document.body.classList.remove("nav-open"); });
+      side.addEventListener("click", (e) => { if (e.target.closest("a")) { document.body.classList.remove("nav-open"); syncMenuBtn(); } });
     }
   }
 
@@ -470,7 +494,14 @@
     wireQuizzes();
     wireTerms();
     wireRanges();
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.body.classList.remove("nav-open"); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { document.body.classList.remove("nav-open"); syncMenuBtn(); return; }
+      // "[" toggles the lesson list (ignored while typing or using a control)
+      if (e.key !== "[" || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!$("#sidebar") || e.target.closest("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      toggleNav();
+    });
   }
 
   window.LearnAI = {
